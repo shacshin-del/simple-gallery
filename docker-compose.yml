@@ -1,7 +1,7 @@
 services:
-  gallery:
+  web:
     image: nginx:alpine
-    container_name: photo-gallery
+    container_name: simple-gallery
     ports:
       - "8080:80"
     volumes:
