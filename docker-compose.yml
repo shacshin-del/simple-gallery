@@ -1,4 +1,13 @@
 services:
+  uploader:
+    image: python:3.12-alpine
+    container_name: simple-uploader
+    volumes:
+      - ./upload.py:/app/upload.py:ro
+      - ./html/photos:/photos
+    command: python3 /app/upload.py
+    restart: unless-stopped
+
   web:
     image: nginx:alpine
     container_name: simple-gallery
@@ -8,4 +17,6 @@ services:
       - ./html:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./.htpasswd:/etc/nginx/.htpasswd:ro
+    depends_on:
+      - uploader
     restart: unless-stopped
