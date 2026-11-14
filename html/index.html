@@ -32,8 +32,45 @@
     </div>
   </main>
 
-  <div id="lightbox" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-4 cursor-zoom-out">
-    <img id="lightboxImg" src="" alt="Просмотр фото" class="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-2xl transition-transform duration-200">
+  <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col justify-between bg-black/90 p-4 md:p-6 backdrop-blur-sm select-none">
+    <div class="flex items-center justify-between text-slate-300 z-10 w-full" onclick="event.stopPropagation()">
+      <div class="flex items-center gap-3 max-w-[70%]">
+        <span id="lightboxIndex" class="text-xs md:text-sm font-mono text-slate-400"></span>
+        <span id="lightboxTitle" class="text-xs md:text-sm font-medium text-slate-200 truncate"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="lightboxDownload" href="" download="" title="Скачать оригинал" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+        </a>
+        <button id="lightboxClose" type="button" title="Закрыть (Esc)" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 flex items-center justify-center my-2 min-h-0">
+      <button id="lightboxPrev" type="button" title="Предыдущее (Стрелка влево)" class="absolute left-2 md:left-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+
+      <img id="lightboxImg" src="" alt="Просмотр фото" class="max-w-[90vw] max-h-[80vh] object-contain rounded-lg shadow-2xl transition-transform duration-200" onclick="event.stopPropagation()">
+
+      <button id="lightboxNext" type="button" title="Следующее (Стрелка вправо)" class="absolute right-2 md:right-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="text-center text-xs text-slate-500 z-10 py-1" onclick="event.stopPropagation()">
+      Стрелки ← → для навигации • Esc для закрытия
+    </div>
   </div>
 
   <script>
@@ -43,10 +80,19 @@
     const counterEl = document.getElementById('counter');
     const refreshBtn = document.getElementById('refreshBtn');
     const refreshIcon = document.getElementById('refreshIcon');
+
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxTitle = document.getElementById('lightboxTitle');
+    const lightboxIndex = document.getElementById('lightboxIndex');
+    const lightboxDownload = document.getElementById('lightboxDownload');
+    const lightboxClose = document.getElementById('lightboxClose');
+    const lightboxPrev = document.getElementById('lightboxPrev');
+    const lightboxNext = document.getElementById('lightboxNext');
 
     let currentImages = new Set();
+    let sortedImageList = [];
+    let activeLightboxIndex = -1;
     let isFetching = false;
 
     async function fetchImages() {
@@ -63,7 +109,8 @@
           .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
           .sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
 
-        const newSet = new Set(sortedImages.map(item => item.name));
+        sortedImageList = sortedImages.map(item => item.name);
+        const newSet = new Set(sortedImageList);
 
         // Удаление карточек для удаленных файлов
         for (const filename of currentImages) {
@@ -74,18 +121,33 @@
         }
 
         // Добавление новых и упорядочивание существующих элементов от новых к старым
-        for (const item of sortedImages) {
-          let card = document.querySelector(`[data-filename="${CSS.escape(item.name)}"]`);
+        for (const filename of sortedImageList) {
+          let card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
           if (!card) {
-            card = createCard(item.name);
+            card = createCard(filename);
           }
           galleryEl.appendChild(card);
         }
 
         currentImages = newSet;
 
-        counterEl.textContent = `${sortedImages.length} фото`;
-        emptyStateEl.classList.toggle('hidden', sortedImages.length > 0);
+        counterEl.textContent = `${sortedImageList.length} фото`;
+        emptyStateEl.classList.toggle('hidden', sortedImageList.length > 0);
+
+        // Если открыт lightbox, проверяем актуальность текущей фотографии
+        if (activeLightboxIndex !== -1) {
+          const currentFilename = lightboxTitle.textContent;
+          const newIndex = sortedImageList.indexOf(currentFilename);
+          if (newIndex !== -1) {
+            activeLightboxIndex = newIndex;
+            updateLightboxView();
+          } else if (sortedImageList.length > 0) {
+            activeLightboxIndex = 0;
+            updateLightboxView();
+          } else {
+            closeLightbox();
+          }
+        }
       } catch (err) {
         console.error('Ошибка обновления списка изображений:', err);
       } finally {
@@ -139,29 +201,79 @@
       card.appendChild(overlay);
 
       card.addEventListener('click', () => {
-        lightboxImg.src = photoUrl;
-        lightbox.classList.remove('hidden');
-        lightbox.classList.add('flex');
+        const index = sortedImageList.indexOf(filename);
+        if (index !== -1) {
+          openLightbox(index);
+        }
       });
 
       return card;
+    }
+
+    function openLightbox(index) {
+      if (index < 0 || index >= sortedImageList.length) return;
+      activeLightboxIndex = index;
+      updateLightboxView();
+      lightbox.classList.remove('hidden');
+      lightbox.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      lightbox.classList.add('hidden');
+      lightbox.classList.remove('flex');
+      lightboxImg.src = '';
+      activeLightboxIndex = -1;
+    }
+
+    function updateLightboxView() {
+      if (activeLightboxIndex < 0 || activeLightboxIndex >= sortedImageList.length) return;
+      const filename = sortedImageList[activeLightboxIndex];
+      const encodedFilename = encodeURIComponent(filename);
+      const photoUrl = `/photos/${encodedFilename}`;
+
+      lightboxImg.src = photoUrl;
+      lightboxTitle.textContent = filename;
+      lightboxTitle.title = filename;
+      lightboxIndex.textContent = `${activeLightboxIndex + 1} / ${sortedImageList.length}`;
+      lightboxDownload.href = photoUrl;
+      lightboxDownload.download = filename;
+    }
+
+    function showPrevImage() {
+      if (sortedImageList.length === 0) return;
+      activeLightboxIndex = (activeLightboxIndex - 1 + sortedImageList.length) % sortedImageList.length;
+      updateLightboxView();
+    }
+
+    function showNextImage() {
+      if (sortedImageList.length === 0) return;
+      activeLightboxIndex = (activeLightboxIndex + 1) % sortedImageList.length;
+      updateLightboxView();
     }
 
     refreshBtn.addEventListener('click', () => {
       fetchImages();
     });
 
-    lightbox.addEventListener('click', () => {
-      lightbox.classList.add('hidden');
-      lightbox.classList.remove('flex');
-      lightboxImg.src = '';
+    lightboxPrev.addEventListener('click', showPrevImage);
+    lightboxNext.addEventListener('click', showNextImage);
+    lightboxClose.addEventListener('click', closeLightbox);
+
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox || e.target.parentElement === lightbox) {
+        closeLightbox();
+      }
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
-        lightbox.classList.add('hidden');
-        lightbox.classList.remove('flex');
-        lightboxImg.src = '';
+      if (lightbox.classList.contains('hidden')) return;
+
+      if (e.key === 'Escape') {
+        closeLightbox();
+      } else if (e.key === 'ArrowLeft') {
+        showPrevImage();
+      } else if (e.key === 'ArrowRight') {
+        showNextImage();
       }
     });
 
