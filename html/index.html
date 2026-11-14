@@ -37,7 +37,7 @@
   </div>
 
   <script>
-    const VALID_EXTENSIONS = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+    const VALID_EXTENSIONS = /\.(jpe?g|png|webp|gif|avif)$/i;
     const galleryEl = document.getElementById('gallery');
     const emptyStateEl = document.getElementById('emptyState');
     const counterEl = document.getElementById('counter');
@@ -59,12 +59,13 @@
         if (!response.ok) return;
 
         const data = await response.json();
-        const images = data
+        const sortedImages = data
           .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
-          .map(item => item.name);
+          .sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
 
-        const newSet = new Set(images);
+        const newSet = new Set(sortedImages.map(item => item.name));
 
+        // Удаление карточек для удаленных файлов
         for (const filename of currentImages) {
           if (!newSet.has(filename)) {
             const card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
@@ -72,17 +73,19 @@
           }
         }
 
-        for (const filename of images) {
-          if (!currentImages.has(filename)) {
-            const card = createCard(filename);
-            galleryEl.appendChild(card);
+        // Добавление новых и упорядочивание существующих элементов от новых к старым
+        for (const item of sortedImages) {
+          let card = document.querySelector(`[data-filename="${CSS.escape(item.name)}"]`);
+          if (!card) {
+            card = createCard(item.name);
           }
+          galleryEl.appendChild(card);
         }
 
         currentImages = newSet;
 
-        counterEl.textContent = `${images.length} фото`;
-        emptyStateEl.classList.toggle('hidden', images.length > 0);
+        counterEl.textContent = `${sortedImages.length} фото`;
+        emptyStateEl.classList.toggle('hidden', sortedImages.length > 0);
       } catch (err) {
         console.error('Ошибка обновления списка изображений:', err);
       } finally {
@@ -98,15 +101,16 @@
       card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
       card.setAttribute('data-filename', filename);
 
+      const encodedFilename = encodeURIComponent(filename);
       const img = document.createElement('img');
-      img.src = `/photos/${encodeURIComponent(filename)}`;
+      img.src = `/photos/${encodedFilename}`;
       img.alt = filename;
       img.loading = 'lazy';
       img.className = 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105';
 
       card.appendChild(img);
       card.addEventListener('click', () => {
-        lightboxImg.src = img.src;
+        lightboxImg.src = `/photos/${encodedFilename}`;
         lightbox.classList.remove('hidden');
         lightbox.classList.add('flex');
       });
