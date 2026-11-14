@@ -9,9 +9,17 @@
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
   <header class="sticky top-0 z-10 px-6 py-4 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between">
     <h1 class="text-xl font-semibold tracking-tight text-white">Галерея</h1>
-    <div class="flex items-center gap-2 text-sm text-slate-400">
-      <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
-      <span id="counter">0 фото</span>
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 text-sm text-slate-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
+        <span id="counter">0 фото</span>
+      </div>
+      <button id="refreshBtn" type="button" title="Обновить список" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm text-slate-200 border border-slate-700/60 transition cursor-pointer">
+        <svg id="refreshIcon" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+        </svg>
+        <span>Обновить</span>
+      </button>
     </div>
   </header>
 
@@ -33,12 +41,19 @@
     const galleryEl = document.getElementById('gallery');
     const emptyStateEl = document.getElementById('emptyState');
     const counterEl = document.getElementById('counter');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const refreshIcon = document.getElementById('refreshIcon');
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
 
     let currentImages = new Set();
+    let isFetching = false;
 
     async function fetchImages() {
+      if (isFetching) return;
+      isFetching = true;
+      refreshIcon.classList.add('animate-spin');
+
       try {
         const response = await fetch('/photos/', { cache: 'no-cache' });
         if (!response.ok) return;
@@ -70,6 +85,11 @@
         emptyStateEl.classList.toggle('hidden', images.length > 0);
       } catch (err) {
         console.error('Ошибка обновления списка изображений:', err);
+      } finally {
+        setTimeout(() => {
+          refreshIcon.classList.remove('animate-spin');
+          isFetching = false;
+        }, 300);
       }
     }
 
@@ -93,6 +113,10 @@
 
       return card;
     }
+
+    refreshBtn.addEventListener('click', () => {
+      fetchImages();
+    });
 
     lightbox.addEventListener('click', () => {
       lightbox.classList.add('hidden');
