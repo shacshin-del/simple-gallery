@@ -393,26 +393,145 @@
 
     function createDirectoryCard(dirName, currentPath) {
       const card = document.createElement('div');
-      card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/80 hover:border-emerald-500/50 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/20 flex flex-col items-center justify-center p-6 text-center select-none';
+      card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800/80 hover:border-emerald-500/50 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/20 select-none';
       card.setAttribute('data-dirname', dirName);
 
       const targetPath = currentPath ? `${currentPath}/${dirName}` : dirName;
+      const encodedTargetPath = getEncodedPath(targetPath);
 
       card.innerHTML = `
-        <div class="h-16 w-16 mb-4 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
-          </svg>
+        <!-- Фоновое изображение-обложка -->
+        <img class="album-cover absolute inset-0 w-full h-full object-cover hidden transition-transform duration-500 group-hover:scale-105" alt="${dirName}">
+        
+        <!-- Заглушка/иконка при отсутствии обложки -->
+        <div class="album-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-900 to-slate-950">
+          <div class="h-16 w-16 mb-2 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+            </svg>
+          </div>
         </div>
-        <span class="text-xs uppercase tracking-wider font-semibold text-emerald-500/80 mb-1">Альбом</span>
-        <h4 class="text-sm font-medium text-slate-100 group-hover:text-emerald-300 transition truncate max-w-full" title="${dirName}">${dirName}</h4>
+
+        <!-- Тёмный градиент для читаемости текста -->
+        <div class="album-gradient absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-transparent pointer-events-none"></div>
+
+        <!-- Кнопки управления альбомом -->
+        <div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+          <button type="button" title="Переименовать альбом" class="rename-album-btn p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 shadow-md transition cursor-pointer backdrop-blur-sm">
+            <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+            </svg>
+          </button>
+          <button type="button" title="Удалить альбом" class="delete-album-btn p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-800 text-rose-200 border border-rose-800/60 shadow-md transition cursor-pointer backdrop-blur-sm">
+            <svg class="w-3.5 h-3.5 text-rose-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Информация об альбоме -->
+        <div class="absolute inset-x-0 bottom-0 p-4 z-10">
+          <span class="inline-block text-[10px] uppercase tracking-wider font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-800/60 px-2 py-0.5 rounded-md mb-1.5 backdrop-blur-sm">Альбом</span>
+          <h4 class="album-title text-sm font-semibold text-white group-hover:text-emerald-300 transition truncate max-w-full drop-shadow" title="${dirName}">${dirName}</h4>
+        </div>
       `;
+
+      // Асинхронное получение первой фотографии альбома в качестве обложки
+      const coverImg = card.querySelector('.album-cover');
+      const placeholder = card.querySelector('.album-placeholder');
+
+      fetch(`/photos/${encodedTargetPath}/`, { cache: 'no-cache' })
+        .then(res => res.ok ? res.json() : [])
+        .then(items => {
+          if (!Array.isArray(items)) return;
+          const firstImg = items
+            .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
+            .sort((a, b) => new Date(b.mtime) - new Date(a.mtime))[0];
+
+          if (firstImg) {
+            const coverUrl = `/photos/${encodedTargetPath}/${encodeURIComponent(firstImg.name)}`;
+            coverImg.src = coverUrl;
+            coverImg.onload = () => {
+              coverImg.classList.remove('hidden');
+              placeholder.classList.add('hidden');
+            };
+          }
+        })
+        .catch(() => {});
+
+      const renameBtn = card.querySelector('.rename-album-btn');
+      renameBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renameAlbum(targetPath, dirName);
+      });
+
+      const deleteBtn = card.querySelector('.delete-album-btn');
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteAlbum(targetPath, dirName);
+      });
 
       card.addEventListener('click', () => {
         navigateTo(targetPath);
       });
 
       return card;
+    }
+
+    async function renameAlbum(albumPath, oldName) {
+      const newName = prompt('Введите новое название альбома:', oldName);
+      if (newName === null) return;
+      const cleanNewName = newName.trim();
+      if (!cleanNewName) {
+        showToast('Название альбома не может быть пустым', 'error');
+        return;
+      }
+      if (cleanNewName === oldName) return;
+
+      try {
+        const response = await fetch('/rename-album', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            old_path: albumPath,
+            new_name: cleanNewName
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || 'Ошибка переименования альбома');
+        }
+
+        showToast(`Альбом переименован в "${cleanNewName}"`);
+        await fetchImages();
+      } catch (err) {
+        console.error('Ошибка переименования:', err);
+        showToast(err.message || 'Не удалось переименовать альбом', 'error');
+      }
+    }
+
+    async function deleteAlbum(albumPath, albumName) {
+      if (!confirm(`Удалить альбом "${albumName}" и все фотографии внутри него?`)) return;
+
+      try {
+        const response = await fetch('/delete-album', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: albumPath })
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || 'Ошибка удаления альбома');
+        }
+
+        showToast(`Альбом "${albumName}" успешно удален`);
+        await fetchImages();
+      } catch (err) {
+        console.error('Ошибка удаления альбома:', err);
+        showToast(err.message || 'Не удалось удалить альбом', 'error');
+      }
     }
 
     function createFileCard(filename, currentPath) {
@@ -731,6 +850,7 @@
         deleteImage(sortedImageList[activeLightboxIndex]);
       }
     });
+    lightboxClose.addEventListener('close', closeLightbox);
     lightboxClose.addEventListener('click', closeLightbox);
 
     lightbox.addEventListener('click', (e) => {

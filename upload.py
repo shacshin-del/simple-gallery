@@ -2,6 +2,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
 import os
 import re
+import shutil
 import time
 import urllib.parse
 from email.parser import BytesParser
@@ -24,12 +25,12 @@ def sanitize_album_segment(segment):
     if not segment or not isinstance(segment, str):
         return None
 
-    if '\x00' in segment or '..' in segment:
+    if '\x00' in segment or '..' in segment or '/' in segment or '\\' in segment:
         return None
 
     # Удаляем управляющие символы
     clean = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', segment)
-    clean = clean.strip().lstrip('/\\').rstrip('/\\').strip()
+    clean = clean.strip()
 
     # Оставляем кириллицу, латиницу, цифры, пробелы, дефисы и подчёркивания
     clean = re.sub(r'[^\w\s-]', '', clean, flags=re.UNICODE).strip()
@@ -65,6 +66,36 @@ def resolve_album_path(parent, name):
 
     rel_path = '/'.join(all_segments)
     return target_dir, rel_path
+
+
+def resolve_safe_subpath(raw_path):
+    """
+    Проверяет и возвращает абсолютный путь для вложенной папки или файла внутри PHOTOS_DIR.
+    Запрещает обращение к корню PHOTOS_DIR и Path Traversal.
+    """
+    if not raw_path or not isinstance(raw_path, str):
+        return None, "Путь не указан"
+
+    if '\x00' in raw_path or '..' in raw_path:
+        return None, "Недопустимый путь"
+
+    base_dir = os.path.realpath(PHOTOS_DIR)
+    segments = [s for s in re.split(r'[\\/]+', raw_path.strip()) if s and s != '.']
+    if not segments:
+        return None, "Действие с корневой папкой запрещено"
+
+    clean_segments = []
+    for s in segments:
+        clean = sanitize_album_segment(s) or sanitize_filename(s)
+        if not clean:
+            return None, f"Некорректный сегмент пути: {s}"
+        clean_segments.append(clean)
+
+    target_path = os.path.realpath(os.path.join(base_dir, *clean_segments))
+    if target_path == base_dir or not target_path.startswith(base_dir + os.sep):
+        return None, "Путь выходит за пределы каталога фотографий"
+
+    return target_path, '/'.join(clean_segments)
 
 
 def resolve_album_dir(album_param):
@@ -106,6 +137,14 @@ class UploadHandler(BaseHTTPRequestHandler):
             self.handle_create_album()
             return
 
+        if parsed_url.path == '/rename-album':
+            self.handle_rename_album()
+            return
+
+        if parsed_url.path == '/delete-album':
+            self.handle_delete_album()
+            return
+
         if parsed_url.path == '/upload':
             self.handle_upload(parsed_url)
             return
@@ -142,6 +181,94 @@ class UploadHandler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "album": result_or_err}, status=200)
         except Exception as e:
             self.send_json({"error": f"Не удалось создать альбом: {e}"}, status=400)
+
+    def handle_rename_album(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            data = json.loads(body.decode('utf-8'))
+        except Exception as e:
+            self.send_json({"error": f"Неверный формат запроса: {e}"}, status=400)
+            return
+
+        old_path = data.get('old_path', '').strip()
+        new_name_raw = data.get('new_name', '').strip()
+
+        if not old_path:
+            self.send_json({"error": "Путь к переименовываемому альбому обязателен"}, status=400)
+            return
+
+        if not new_name_raw:
+            self.send_json({"error": "Новое название альбома не может быть пустым"}, status=400)
+            return
+
+        if '/' in new_name_raw or '\\' in new_name_raw or '..' in new_name_raw:
+            self.send_json({"error": "Название альбома не должно содержать слеши или '..'"}, status=400)
+            return
+
+        clean_new_name = sanitize_album_segment(new_name_raw)
+        if not clean_new_name:
+            self.send_json({"error": "Некорректное название альбома. Разрешены кириллица, латиница, цифры, пробелы, дефисы и подчёркивания."}, status=400)
+            return
+
+        old_target_dir, _ = resolve_safe_subpath(old_path)
+        if not old_target_dir:
+            self.send_json({"error": "Недопустимый путь к альбому"}, status=400)
+            return
+
+        if not os.path.isdir(old_target_dir):
+            self.send_json({"error": "Альбом не существует или не является папкой"}, status=400)
+            return
+
+        parent_dir = os.path.dirname(old_target_dir)
+        base_dir = os.path.realpath(PHOTOS_DIR)
+        new_target_dir = os.path.realpath(os.path.join(parent_dir, clean_new_name))
+
+        if new_target_dir != base_dir and not new_target_dir.startswith(base_dir + os.sep):
+            self.send_json({"error": "Новый путь выходит за пределы каталога фотографий"}, status=400)
+            return
+
+        if os.path.exists(new_target_dir):
+            self.send_json({"error": "Альбом или файл с таким названием уже существует"}, status=400)
+            return
+
+        try:
+            os.rename(old_target_dir, new_target_dir)
+            new_rel_path = os.path.relpath(new_target_dir, base_dir).replace('\\', '/')
+            self.send_json({"ok": True, "new_path": new_rel_path}, status=200)
+        except Exception as e:
+            self.send_json({"error": f"Не удалось переименовать альбом: {e}"}, status=400)
+
+    def handle_delete_album(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            data = json.loads(body.decode('utf-8'))
+        except Exception as e:
+            self.send_json({"error": f"Неверный формат запроса: {e}"}, status=400)
+            return
+
+        album_path = data.get('path', '').strip()
+        target_dir, _ = resolve_safe_subpath(album_path)
+
+        if not target_dir:
+            self.send_json({"error": "Недопустимый путь к папке"}, status=400)
+            return
+
+        base_dir = os.path.realpath(PHOTOS_DIR)
+        if target_dir == base_dir:
+            self.send_json({"error": "Удаление корневой папки запрещено"}, status=400)
+            return
+
+        if not os.path.isdir(target_dir):
+            self.send_json({"error": "Папка не найдена"}, status=400)
+            return
+
+        try:
+            shutil.rmtree(target_dir)
+            self.send_json({"ok": True}, status=200)
+        except Exception as e:
+            self.send_json({"error": f"Не удалось удалить альбом: {e}"}, status=400)
 
     def handle_delete(self):
         try:
