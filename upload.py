@@ -6,8 +6,10 @@ import shutil
 import time
 import urllib.parse
 from email.parser import BytesParser
+from PIL import Image, ImageOps
 
 PHOTOS_DIR = os.environ.get('PHOTOS_DIR', '/photos')
+THUMBS_DIR_NAME = '.thumbs'
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'}
 
 
@@ -121,6 +123,37 @@ def resolve_album_dir(album_param):
     return None
 
 
+def create_thumbnail(rel_path):
+    """
+    Создаёт миниатюру 600x600 в формате JPEG в каталоге /photos/.thumbs/<rel_path>.
+    Корректирует EXIF ориентацию.
+    """
+    base_dir = os.path.realpath(PHOTOS_DIR)
+    orig_path = os.path.realpath(os.path.join(base_dir, rel_path))
+
+    if not orig_path.startswith(base_dir + os.sep) or not os.path.isfile(orig_path):
+        return False
+
+    thumbs_base = os.path.realpath(os.path.join(base_dir, THUMBS_DIR_NAME))
+    thumb_path = os.path.realpath(os.path.join(thumbs_base, rel_path))
+
+    if not thumb_path.startswith(thumbs_base + os.sep):
+        return False
+
+    try:
+        os.makedirs(os.path.dirname(thumb_path), exist_ok=True)
+        with Image.open(orig_path) as img:
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((600, 600), Image.Resampling.LANCZOS)
+            if img.mode != 'RGB':
+                img = img.convert('RGB')
+            img.save(thumb_path, 'JPEG', quality=82, optimize=True)
+        return True
+    except Exception as e:
+        print(f"Ошибка создания миниатюры для {rel_path}: {e}", flush=True)
+        return False
+
+
 class UploadHandler(BaseHTTPRequestHandler):
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
@@ -177,6 +210,10 @@ class UploadHandler(BaseHTTPRequestHandler):
 
             if clean_path == '/delete':
                 self.handle_delete()
+                return
+
+            if clean_path == '/rebuild-thumbs':
+                self.handle_rebuild_thumbs()
                 return
 
             self.send_json({"error": "Not Found"}, status=404)
@@ -263,6 +300,17 @@ class UploadHandler(BaseHTTPRequestHandler):
         try:
             os.rename(old_target_dir, new_target_dir)
             new_rel_path = os.path.relpath(new_target_dir, base_dir).replace('\\', '/')
+
+            # Синхронизация с папкой .thumbs
+            clean_old_rel = os.path.relpath(old_target_dir, base_dir).replace('\\', '/')
+            thumbs_base = os.path.realpath(os.path.join(base_dir, THUMBS_DIR_NAME))
+            old_thumb_dir = os.path.realpath(os.path.join(thumbs_base, clean_old_rel))
+            new_thumb_dir = os.path.realpath(os.path.join(thumbs_base, new_rel_path))
+
+            if old_thumb_dir.startswith(thumbs_base + os.sep) and os.path.isdir(old_thumb_dir):
+                os.makedirs(os.path.dirname(new_thumb_dir), exist_ok=True)
+                os.rename(old_thumb_dir, new_thumb_dir)
+
             self.send_json({"ok": True, "new_path": new_rel_path}, status=200)
         except Exception as e:
             self.send_json({"error": f"Не удалось переименовать альбом: {e}"}, status=400)
@@ -294,6 +342,15 @@ class UploadHandler(BaseHTTPRequestHandler):
 
         try:
             shutil.rmtree(target_dir)
+
+            # Синхронизация с папкой .thumbs
+            clean_album_rel = os.path.relpath(target_dir, base_dir).replace('\\', '/')
+            thumbs_base = os.path.realpath(os.path.join(base_dir, THUMBS_DIR_NAME))
+            thumb_album_dir = os.path.realpath(os.path.join(thumbs_base, clean_album_rel))
+
+            if thumb_album_dir.startswith(thumbs_base + os.sep) and os.path.isdir(thumb_album_dir):
+                shutil.rmtree(thumb_album_dir)
+
             self.send_json({"ok": True}, status=200)
         except Exception as e:
             self.send_json({"error": f"Не удалось удалить альбом: {e}"}, status=400)
@@ -331,6 +388,16 @@ class UploadHandler(BaseHTTPRequestHandler):
 
         try:
             os.remove(target_file)
+
+            # Удаление миниатюры при наличии
+            thumbs_base = os.path.realpath(os.path.join(base_dir, THUMBS_DIR_NAME))
+            thumb_file = os.path.realpath(os.path.join(thumbs_base, clean_rel_path))
+            if thumb_file.startswith(thumbs_base + os.sep) and os.path.isfile(thumb_file):
+                try:
+                    os.remove(thumb_file)
+                except Exception as e:
+                    print(f"Ошибка удаления миниатюры {thumb_file}: {e}", flush=True)
+
             self.send_json({"ok": True}, status=200)
         except Exception as e:
             self.send_json({"error": f"Не удалось удалить файл: {e}"}, status=400)
@@ -411,11 +478,44 @@ class UploadHandler(BaseHTTPRequestHandler):
                 if payload is not None:
                     with open(target_path, 'wb') as f:
                         f.write(payload)
+
+                    # Создание миниатюры
+                    base_dir = os.path.realpath(PHOTOS_DIR)
+                    rel_file_path = os.path.relpath(target_path, base_dir).replace('\\', '/')
+                    create_thumbnail(rel_file_path)
+
                     uploaded.append(target_name)
 
             self.send_json({"ok": True, "uploaded": uploaded, "album": target_album}, status=200)
         except Exception as e:
             self.send_json({"error": f"Internal server error: {e}"}, status=400)
+
+    def handle_rebuild_thumbs(self):
+        base_dir = os.path.realpath(PHOTOS_DIR)
+        thumbs_base = os.path.realpath(os.path.join(base_dir, THUMBS_DIR_NAME))
+        created_count = 0
+
+        try:
+            for root, dirs, files in os.walk(base_dir):
+                # Игнорируем .thumbs и любые скрытые папки
+                dirs[:] = [d for d in dirs if d != THUMBS_DIR_NAME and not d.startswith('.')]
+                for file in files:
+                    if file.startswith('.'):
+                        continue
+                    _, ext = os.path.splitext(file)
+                    if ext.lower() not in ALLOWED_EXTENSIONS:
+                        continue
+                    file_full_path = os.path.join(root, file)
+                    rel_path = os.path.relpath(file_full_path, base_dir).replace('\\', '/')
+                    thumb_path = os.path.join(thumbs_base, rel_path)
+
+                    if not os.path.exists(thumb_path):
+                        if create_thumbnail(rel_path):
+                            created_count += 1
+
+            self.send_json({"ok": True, "created": created_count}, status=200)
+        except Exception as e:
+            self.send_json({"error": f"Ошибка создания превью: {e}"}, status=500)
 
     def log_message(self, format, *args):
         print(f"[{self.log_date_time_string()}] {format % args}", flush=True)

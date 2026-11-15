@@ -29,6 +29,13 @@
         <span id="authBtnText" class="hidden sm:inline">Режим редактирования</span>
       </button>
 
+      <button id="rebuildThumbsBtn" type="button" title="Пересоздать недостающие миниатюры" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+        <svg id="rebuildThumbsIcon" class="w-4 h-4 text-amber-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+        </svg>
+        <span class="hidden md:inline">Обновить превью</span>
+      </button>
+
       <button id="newAlbumBtn" type="button" title="Создать альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
@@ -195,6 +202,9 @@
     const authBtnText = document.getElementById('authBtnText');
     const authIcon = document.getElementById('authIcon');
 
+    const rebuildThumbsBtn = document.getElementById('rebuildThumbsBtn');
+    const rebuildThumbsIcon = document.getElementById('rebuildThumbsIcon');
+
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadBtnText = document.getElementById('uploadBtnText');
@@ -232,6 +242,7 @@
     let activeLightboxIndex = -1;
     let isFetching = false;
     let isUploading = false;
+    let isRebuildingThumbs = false;
     let toastTimeout = null;
 
     function updateEditModeUI() {
@@ -298,6 +309,18 @@
     function getEncodedPath(path) {
       if (!path) return '';
       return path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+    }
+
+    function getPhotoUrl(filename, currentPath) {
+      const encodedPath = getEncodedPath(currentPath);
+      const encodedFilename = encodeURIComponent(filename);
+      return `/photos/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
+    }
+
+    function getThumbUrl(filename, currentPath) {
+      const encodedPath = getEncodedPath(currentPath);
+      const encodedFilename = encodeURIComponent(filename);
+      return `/photos/.thumbs/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
     }
 
     function updateBreadcrumbs(path) {
@@ -399,11 +422,11 @@
         const data = await response.json();
 
         const dirs = data
-          .filter(item => item.type === 'directory')
+          .filter(item => item.type === 'directory' && !item.name.startsWith('.'))
           .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
         const sortedImages = data
-          .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
+          .filter(item => item.type === 'file' && !item.name.startsWith('.') && VALID_EXTENSIONS.test(item.name))
           .sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
 
         sortedImageList = sortedImages.map(item => item.name);
@@ -499,7 +522,7 @@
         <img class="album-cover absolute inset-0 w-full h-full object-cover hidden transition-transform duration-500 group-hover:scale-105" alt="${dirName}">
         
         <!-- Заглушка/иконка при отсутствии обложки -->
-        <div class="album-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-900 to-slate-950">
+        <div class="album-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-950 to-slate-950">
           <div class="h-16 w-16 mb-2 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
@@ -540,12 +563,18 @@
         .then(items => {
           if (!Array.isArray(items)) return;
           const firstImg = items
-            .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
+            .filter(item => item.type === 'file' && !item.name.startsWith('.') && VALID_EXTENSIONS.test(item.name))
             .sort((a, b) => new Date(b.mtime) - new Date(a.mtime))[0];
 
           if (firstImg) {
-            const coverUrl = `/photos/${encodedTargetPath}/${encodeURIComponent(firstImg.name)}`;
-            coverImg.src = coverUrl;
+            const coverOrigUrl = getPhotoUrl(firstImg.name, targetPath);
+            const coverThumbUrl = getThumbUrl(firstImg.name, targetPath);
+
+            coverImg.onerror = function() {
+              this.onerror = null;
+              this.src = coverOrigUrl;
+            };
+            coverImg.src = coverThumbUrl;
             coverImg.onload = () => {
               coverImg.classList.remove('hidden');
               placeholder.classList.add('hidden');
@@ -638,12 +667,15 @@
       card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
       card.setAttribute('data-filename', filename);
 
-      const encodedPath = getEncodedPath(currentPath);
-      const encodedFilename = encodeURIComponent(filename);
-      const photoUrl = `/photos/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
+      const photoUrl = getPhotoUrl(filename, currentPath);
+      const thumbUrl = getThumbUrl(filename, currentPath);
 
       const img = document.createElement('img');
-      img.src = photoUrl;
+      img.onerror = function() {
+        this.onerror = null;
+        this.src = photoUrl;
+      };
+      img.src = thumbUrl;
       img.alt = filename;
       img.loading = 'lazy';
       img.className = 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105';
@@ -743,6 +775,32 @@
       } catch (err) {
         console.error('Ошибка удаления:', err);
         showToast(err.message || 'Не удалось удалить фотографию', 'error');
+      }
+    }
+
+    async function handleRebuildThumbs() {
+      if (!isEditMode || isRebuildingThumbs) return;
+      isRebuildingThumbs = true;
+      rebuildThumbsBtn.disabled = true;
+      rebuildThumbsIcon.classList.add('animate-spin');
+      showToast('Генерация недостающих миниатюр...');
+
+      try {
+        const response = await fetch('/rebuild-thumbs', { method: 'POST' });
+        const data = await parseJsonResponse(response);
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || 'Ошибка создания миниатюр');
+        }
+
+        showToast(`Готово! Создано миниатюр: ${data.created}`);
+        await fetchImages();
+      } catch (err) {
+        console.error('Ошибка генерации превью:', err);
+        showToast(err.message || 'Не удалось обновить превью', 'error');
+      } finally {
+        isRebuildingThumbs = false;
+        rebuildThumbsBtn.disabled = false;
+        rebuildThumbsIcon.classList.remove('animate-spin');
       }
     }
 
@@ -909,9 +967,7 @@
       if (activeLightboxIndex < 0 || activeLightboxIndex >= sortedImageList.length) return;
       const currentPath = getCurrentPath();
       const filename = sortedImageList[activeLightboxIndex];
-      const encodedPath = getEncodedPath(currentPath);
-      const encodedFilename = encodeURIComponent(filename);
-      const photoUrl = `/photos/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
+      const photoUrl = getPhotoUrl(filename, currentPath);
 
       lightboxImg.src = photoUrl;
       lightboxTitle.textContent = filename;
@@ -934,6 +990,7 @@
     }
 
     authBtn.addEventListener('click', toggleEditMode);
+    rebuildThumbsBtn.addEventListener('click', handleRebuildThumbs);
     uploadBtn.addEventListener('click', () => {
       if (isEditMode && !isUploading) fileInput.click();
     });

@@ -1,11 +1,10 @@
 services:
   uploader:
-    image: python:3.12-alpine
+    build: .
     container_name: simple-uploader
     volumes:
       - ./upload.py:/app/upload.py:ro
       - ./html/photos:/photos
-    command: python3 /app/upload.py
     restart: unless-stopped
 
   web:
