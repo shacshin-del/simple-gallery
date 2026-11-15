@@ -58,6 +58,19 @@
     <div id="breadcrumbs" class="max-w-7xl mx-auto flex items-center gap-1.5 text-sm text-slate-400 overflow-x-auto no-scrollbar"></div>
   </nav>
 
+  <!-- Upload Progress Bar -->
+  <div id="uploadProgressContainer" class="hidden border-b border-emerald-500/30 bg-slate-900/90 px-6 py-3 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex items-center justify-between text-xs sm:text-sm font-medium mb-1.5">
+        <span id="uploadProgressText" class="text-slate-200 truncate pr-4">Загрузка...</span>
+        <span id="uploadProgressPercent" class="text-emerald-400 font-mono flex-shrink-0">0%</span>
+      </div>
+      <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700/50">
+        <div id="uploadProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300 w-0"></div>
+      </div>
+    </div>
+  </div>
+
   <main class="flex-1 max-w-7xl w-full mx-auto p-6">
     <div id="gallery" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
 
@@ -168,6 +181,7 @@
 
   <script>
     const VALID_EXTENSIONS = /\.(jpe?g|png|webp|gif|avif)$/i;
+    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
     const galleryEl = document.getElementById('gallery');
     const emptyStateEl = document.getElementById('emptyState');
     const emptyStateTitle = document.getElementById('emptyStateTitle');
@@ -184,6 +198,11 @@
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadBtnText = document.getElementById('uploadBtnText');
+    const uploadProgressContainer = document.getElementById('uploadProgressContainer');
+    const uploadProgressText = document.getElementById('uploadProgressText');
+    const uploadProgressBar = document.getElementById('uploadProgressBar');
+    const uploadProgressPercent = document.getElementById('uploadProgressPercent');
+
     const dropOverlay = document.getElementById('dropOverlay');
     const dropTargetText = document.getElementById('dropTargetText');
     const toast = document.getElementById('toast');
@@ -336,9 +355,10 @@
       toast.textContent = message;
       toast.classList.remove('hidden');
 
+      const timeoutDuration = type === 'error' ? 6000 : 4000;
       toastTimeout = setTimeout(() => {
         toast.classList.add('hidden');
-      }, 4000);
+      }, timeoutDuration);
     }
 
     async function parseJsonResponse(response) {
@@ -730,51 +750,94 @@
       if (!isEditMode) return;
       if (!files || files.length === 0 || isUploading) return;
 
-      const validFiles = Array.from(files).filter(file => VALID_EXTENSIONS.test(file.name));
-      if (validFiles.length === 0) {
-        showToast('Поддерживаются только форматы: JPG, PNG, WebP, GIF, AVIF', 'error');
-        return;
-      }
+      const fileList = Array.from(files);
+      if (fileList.length === 0) return;
 
       isUploading = true;
       uploadBtn.disabled = true;
+      fileInput.disabled = true;
       uploadBtn.classList.add('opacity-75', 'cursor-not-allowed');
       uploadBtnText.textContent = 'Загрузка...';
 
       const currentPath = getCurrentPath();
-      const formData = new FormData();
-      formData.append('album', currentPath);
-      for (const file of validFiles) {
-        formData.append('files', file, file.name);
-      }
-
       const encodedPath = getEncodedPath(currentPath);
       const uploadUrl = `/upload?album=${encodedPath}`;
 
-      try {
-        const response = await fetch(uploadUrl, {
-          method: 'POST',
-          body: formData
-        });
+      uploadProgressContainer.classList.remove('hidden');
+      uploadProgressBar.style.width = '0%';
+      uploadProgressPercent.textContent = '0%';
 
-        const result = await parseJsonResponse(response);
-        if (!response.ok || !result.ok) {
-          throw new Error(result.error || `Ошибка сервера: ${response.status}`);
+      const totalFiles = fileList.length;
+      let successCount = 0;
+      const failedFiles = [];
+
+      try {
+        for (let i = 0; i < totalFiles; i++) {
+          const file = fileList[i];
+          const currentNum = i + 1;
+          const progressBefore = Math.round((i / totalFiles) * 100);
+
+          uploadProgressText.textContent = `Загрузка ${currentNum} из ${totalFiles} (${file.name})...`;
+          uploadProgressPercent.textContent = `${progressBefore}%`;
+          uploadProgressBar.style.width = `${progressBefore}%`;
+
+          if (!VALID_EXTENSIONS.test(file.name)) {
+            failedFiles.push(`${file.name} (неподдерживаемый формат)`);
+            continue;
+          }
+
+          if (file.size > MAX_FILE_SIZE) {
+            failedFiles.push(`${file.name} (превышен размер 100 МБ)`);
+            continue;
+          }
+
+          try {
+            const formData = new FormData();
+            formData.append('album', currentPath);
+            formData.append('files', file, file.name);
+
+            const response = await fetch(uploadUrl, {
+              method: 'POST',
+              body: formData
+            });
+
+            const result = await parseJsonResponse(response);
+            if (!response.ok || !result.ok) {
+              throw new Error(result.error || `Ошибка сервера: ${response.status}`);
+            }
+
+            successCount++;
+          } catch (err) {
+            console.error(`Ошибка при загрузке ${file.name}:`, err);
+            failedFiles.push(`${file.name} (${err.message || 'ошибка'})`);
+          }
+
+          const progressAfter = Math.round((currentNum / totalFiles) * 100);
+          uploadProgressPercent.textContent = `${progressAfter}%`;
+          uploadProgressBar.style.width = `${progressAfter}%`;
         }
 
-        const uploadedCount = result.uploaded ? result.uploaded.length : 0;
         const targetLabel = currentPath ? ` в альбом "${currentPath}"` : '';
-        showToast(`Успешно загружено фото: ${uploadedCount}${targetLabel}`);
-        await fetchImages();
-      } catch (err) {
-        console.error('Ошибка при загрузке:', err);
-        showToast(err.message || 'Не удалось загрузить файлы', 'error');
+        if (failedFiles.length === 0) {
+          showToast(`Успешно загружено фото: ${successCount}${targetLabel}`);
+        } else if (successCount > 0) {
+          showToast(`Загружено: ${successCount}${targetLabel}. Ошибки (${failedFiles.length}): ${failedFiles.join(', ')}`, 'error');
+        } else {
+          showToast(`Не удалось загрузить файлы (${failedFiles.length}): ${failedFiles.join(', ')}`, 'error');
+        }
       } finally {
+        uploadProgressContainer.classList.add('hidden');
+        uploadProgressBar.style.width = '0%';
+        uploadProgressPercent.textContent = '0%';
+
         isUploading = false;
         uploadBtn.disabled = false;
+        fileInput.disabled = false;
         uploadBtn.classList.remove('opacity-75', 'cursor-not-allowed');
         uploadBtnText.textContent = 'Загрузить';
         fileInput.value = '';
+
+        await fetchImages();
       }
     }
 
@@ -872,7 +935,7 @@
 
     authBtn.addEventListener('click', toggleEditMode);
     uploadBtn.addEventListener('click', () => {
-      if (isEditMode) fileInput.click();
+      if (isEditMode && !isUploading) fileInput.click();
     });
 
     fileInput.addEventListener('change', (e) => {
@@ -895,7 +958,7 @@
 
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
-      if (!isEditMode) return;
+      if (!isEditMode || isUploading) return;
       dragCounter++;
       const currentPath = getCurrentPath();
       dropTargetText.textContent = currentPath
@@ -907,7 +970,7 @@
 
     window.addEventListener('dragover', (e) => {
       e.preventDefault();
-      if (!isEditMode) return;
+      if (!isEditMode || isUploading) return;
     });
 
     window.addEventListener('dragleave', (e) => {
@@ -923,7 +986,7 @@
 
     window.addEventListener('drop', (e) => {
       e.preventDefault();
-      if (!isEditMode) return;
+      if (!isEditMode || isUploading) return;
       dragCounter = 0;
       dropOverlay.classList.add('hidden');
       dropOverlay.classList.remove('flex');
