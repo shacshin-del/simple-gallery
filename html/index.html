@@ -43,9 +43,7 @@
 
   <!-- Breadcrumbs Bar -->
   <nav class="border-b border-slate-800/80 bg-slate-900/40 px-6 py-2.5 backdrop-blur-sm">
-    <div id="breadcrumbs" class="max-w-7xl mx-auto flex items-center gap-1.5 text-sm text-slate-400 overflow-x-auto no-scrollbar">
-      <!-- Динамически заполняется -->
-    </div>
+    <div id="breadcrumbs" class="max-w-7xl mx-auto flex items-center gap-1.5 text-sm text-slate-400 overflow-x-auto no-scrollbar"></div>
   </nav>
 
   <main class="flex-1 max-w-7xl w-full mx-auto p-6">
@@ -84,7 +82,7 @@
       </div>
       <p class="text-xs text-slate-400 mb-4" id="albumModalTarget">Альбом будет создан в текущей папке</p>
       <form id="albumForm">
-        <input id="albumNameInput" type="text" placeholder="Название альбома (например: 2026-trip)" required maxlength="80" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition mb-5">
+        <input id="albumNameInput" type="text" placeholder="Название альбома (например: Отпуск 2026)" required maxlength="80" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition mb-5">
         <div class="flex justify-end gap-2.5">
           <button id="cancelAlbumBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 transition cursor-pointer">Отмена</button>
           <button id="submitAlbumBtn" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white shadow-sm transition cursor-pointer">Создать</button>
@@ -112,7 +110,7 @@
   <!-- Lightbox -->
   <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col justify-between bg-black/90 p-4 md:p-6 backdrop-blur-sm select-none">
     <div class="flex items-center justify-between text-slate-300 z-10 w-full" onclick="event.stopPropagation()">
-      <div class="flex items-center gap-3 max-w-[70%]">
+      <div class="flex items-center gap-3 max-w-[65%]">
         <span id="lightboxIndex" class="text-xs md:text-sm font-mono text-slate-400"></span>
         <span id="lightboxTitle" class="text-xs md:text-sm font-medium text-slate-200 truncate"></span>
       </div>
@@ -122,6 +120,11 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
           </svg>
         </a>
+        <button id="lightboxDelete" type="button" title="Удалить фотографию" class="p-2 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+          </svg>
+        </button>
         <button id="lightboxClose" type="button" title="Закрыть (Esc)" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -182,6 +185,7 @@
     const lightboxTitle = document.getElementById('lightboxTitle');
     const lightboxIndex = document.getElementById('lightboxIndex');
     const lightboxDownload = document.getElementById('lightboxDownload');
+    const lightboxDelete = document.getElementById('lightboxDelete');
     const lightboxClose = document.getElementById('lightboxClose');
     const lightboxPrev = document.getElementById('lightboxPrev');
     const lightboxNext = document.getElementById('lightboxNext');
@@ -434,6 +438,9 @@
       nameSpan.title = filename;
       nameSpan.textContent = filename;
 
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-1.5 flex-shrink-0';
+
       const downloadBtn = document.createElement('a');
       downloadBtn.href = photoUrl;
       downloadBtn.download = filename;
@@ -448,8 +455,25 @@
         e.stopPropagation();
       });
 
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.title = 'Удалить';
+      deleteBtn.className = 'p-1.5 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition flex-shrink-0 cursor-pointer';
+      deleteBtn.innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+        </svg>
+      `;
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteImage(filename);
+      });
+
+      actions.appendChild(downloadBtn);
+      actions.appendChild(deleteBtn);
+
       overlay.appendChild(nameSpan);
-      overlay.appendChild(downloadBtn);
+      overlay.appendChild(actions);
 
       card.appendChild(img);
       card.appendChild(overlay);
@@ -462,6 +486,44 @@
       });
 
       return card;
+    }
+
+    async function deleteImage(filename) {
+      if (!confirm('Удалить фотографию?')) return;
+
+      const currentPath = getCurrentPath();
+      const relativeFilePath = currentPath ? `${currentPath}/${filename}` : filename;
+
+      try {
+        const response = await fetch('/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: relativeFilePath })
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || 'Ошибка удаления фотографии');
+        }
+
+        showToast(`Фотография "${filename}" успешно удалена`);
+
+        if (!lightbox.classList.contains('hidden') && sortedImageList[activeLightboxIndex] === filename) {
+          if (sortedImageList.length <= 1) {
+            closeLightbox();
+          } else {
+            const nextIndex = activeLightboxIndex >= sortedImageList.length - 1 ? activeLightboxIndex - 1 : activeLightboxIndex;
+            sortedImageList.splice(activeLightboxIndex, 1);
+            activeLightboxIndex = Math.max(0, nextIndex);
+            updateLightboxView();
+          }
+        }
+
+        await fetchImages();
+      } catch (err) {
+        console.error('Ошибка удаления:', err);
+        showToast(err.message || 'Не удалось удалить фотографию', 'error');
+      }
     }
 
     async function uploadFiles(files) {
@@ -494,18 +556,18 @@
           body: formData
         });
 
-        if (!response.ok) {
-          throw new Error(`Ошибка сервера: ${response.status}`);
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+          throw new Error(result.error || `Ошибка сервера: ${response.status}`);
         }
 
-        const result = await response.json();
         const uploadedCount = result.uploaded ? result.uploaded.length : 0;
         const targetLabel = currentPath ? ` в альбом "${currentPath}"` : '';
         showToast(`Успешно загружено фото: ${uploadedCount}${targetLabel}`);
         await fetchImages();
       } catch (err) {
         console.error('Ошибка при загрузке:', err);
-        showToast('Не удалось загрузить файлы', 'error');
+        showToast(err.message || 'Не удалось загрузить файлы', 'error');
       } finally {
         isUploading = false;
         uploadBtn.disabled = false;
@@ -532,19 +594,17 @@
           })
         });
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(errText || 'Ошибка создания альбома');
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || 'Ошибка создания альбома');
         }
 
-        const result = await response.json();
         showToast(`Альбом "${name}" успешно создан`);
         closeAlbumDialog();
-        // Переход в только что созданный альбом
-        navigateTo(result.album || (currentPath ? `${currentPath}/${name}` : name));
+        navigateTo(data.album || (currentPath ? `${currentPath}/${name}` : name));
       } catch (err) {
         console.error(err);
-        showToast('Не удалось создать альбом', 'error');
+        showToast(err.message || 'Не удалось создать альбом', 'error');
       }
     }
 
@@ -665,6 +725,12 @@
 
     lightboxPrev.addEventListener('click', showPrevImage);
     lightboxNext.addEventListener('click', showNextImage);
+    lightboxDelete.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeLightboxIndex >= 0 && sortedImageList[activeLightboxIndex]) {
+        deleteImage(sortedImageList[activeLightboxIndex]);
+      }
+    });
     lightboxClose.addEventListener('click', closeLightbox);
 
     lightbox.addEventListener('click', (e) => {
