@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Фотогалерея</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body:not(.edit-mode) .edit-control {
+      display: none !important;
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
   <header class="sticky top-0 z-30 px-6 py-4 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between">
@@ -17,7 +22,14 @@
     </div>
 
     <div class="flex items-center gap-2 sm:gap-3">
-      <button id="newAlbumBtn" type="button" title="Создать альбом" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+      <button id="authBtn" type="button" title="Режим редактирования" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+        <svg id="authIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+        </svg>
+        <span id="authBtnText" class="hidden sm:inline">Режим редактирования</span>
+      </button>
+
+      <button id="newAlbumBtn" type="button" title="Создать альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
         </svg>
@@ -25,7 +37,7 @@
       </button>
 
       <input id="fileInput" type="file" multiple accept="image/*" class="hidden">
-      <button id="uploadBtn" type="button" title="Загрузить фото в текущий альбом" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
+      <button id="uploadBtn" type="button" title="Загрузить фото в текущий альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
         <svg id="uploadIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
         </svg>
@@ -120,7 +132,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
           </svg>
         </a>
-        <button id="lightboxDelete" type="button" title="Удалить фотографию" class="p-2 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
+        <button id="lightboxDelete" type="button" title="Удалить фотографию" class="edit-control p-2 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
           </svg>
@@ -165,6 +177,10 @@
     const refreshBtn = document.getElementById('refreshBtn');
     const refreshIcon = document.getElementById('refreshIcon');
 
+    const authBtn = document.getElementById('authBtn');
+    const authBtnText = document.getElementById('authBtnText');
+    const authIcon = document.getElementById('authIcon');
+
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadBtnText = document.getElementById('uploadBtnText');
@@ -190,6 +206,7 @@
     const lightboxPrev = document.getElementById('lightboxPrev');
     const lightboxNext = document.getElementById('lightboxNext');
 
+    let isEditMode = sessionStorage.getItem('isEditMode') === 'true';
     let currentImages = new Set();
     let currentDirs = new Set();
     let sortedImageList = [];
@@ -197,6 +214,48 @@
     let isFetching = false;
     let isUploading = false;
     let toastTimeout = null;
+
+    function updateEditModeUI() {
+      if (isEditMode) {
+        document.body.classList.add('edit-mode');
+        authBtn.title = 'Выйти из режима редактирования';
+        authBtnText.textContent = 'Выйти из редактирования';
+        authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 shadow-sm transition cursor-pointer active:scale-95 text-sm font-medium';
+        authIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path>`;
+      } else {
+        document.body.classList.remove('edit-mode');
+        authBtn.title = 'Войти в режим редактирования';
+        authBtnText.textContent = 'Режим редактирования';
+        authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer';
+        authIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>`;
+      }
+    }
+
+    async function toggleEditMode() {
+      if (isEditMode) {
+        sessionStorage.removeItem('isEditMode');
+        isEditMode = false;
+        updateEditModeUI();
+        showToast('Режим редактирования отключен');
+      } else {
+        try {
+          const response = await fetch('/auth-check', { cache: 'no-store' });
+          if (response.status === 200) {
+            sessionStorage.setItem('isEditMode', 'true');
+            isEditMode = true;
+            updateEditModeUI();
+            showToast('Вход выполнен. Режим редактирования активирован');
+          } else if (response.status === 401) {
+            showToast('Требуется авторизация', 'error');
+          } else {
+            showToast(`Ошибка авторизации (${response.status})`, 'error');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Не удалось войти в режим редактирования', 'error');
+        }
+      }
+    }
 
     function getCurrentPath() {
       const raw = location.hash.replace(/^#\/?/, '').replace(/\/+$/, '');
@@ -376,9 +435,11 @@
         emptyStateEl.classList.toggle('hidden', !isEmpty);
         if (isEmpty) {
           emptyStateTitle.textContent = currentPath ? 'В этом альбоме пока ничего нет' : 'Галерея пока пуста';
-          emptyStateDesc.textContent = currentPath
-            ? 'Создайте вложенный альбом или загрузите фото в текущую папку.'
-            : 'Загрузите изображения кнопкой сверху или перетащите их прямо в это окно.';
+          emptyStateDesc.textContent = isEditMode
+            ? (currentPath
+                ? 'Создайте вложенный альбом или загрузите фото в текущую папку.'
+                : 'Загрузите изображения кнопкой сверху или перетащите их прямо в это окно.')
+            : 'Здесь пока нет загруженных фотографий.';
         }
 
         // Синхронизация Lightbox
@@ -430,7 +491,7 @@
         <div class="album-gradient absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-transparent pointer-events-none"></div>
 
         <!-- Кнопки управления альбомом -->
-        <div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+        <div class="edit-control absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
           <button type="button" title="Переименовать альбом" class="rename-album-btn p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 shadow-md transition cursor-pointer backdrop-blur-sm">
             <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
@@ -476,12 +537,14 @@
       const renameBtn = card.querySelector('.rename-album-btn');
       renameBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!isEditMode) return;
         renameAlbum(targetPath, dirName);
       });
 
       const deleteBtn = card.querySelector('.delete-album-btn');
       deleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!isEditMode) return;
         deleteAlbum(targetPath, dirName);
       });
 
@@ -493,6 +556,7 @@
     }
 
     async function renameAlbum(albumPath, oldName) {
+      if (!isEditMode) return;
       const newName = prompt('Введите новое название альбома:', oldName);
       if (newName === null) return;
       const cleanNewName = newName.trim();
@@ -526,6 +590,7 @@
     }
 
     async function deleteAlbum(albumPath, albumName) {
+      if (!isEditMode) return;
       if (!confirm(`Удалить альбом "${albumName}" и все фотографии внутри него?`)) return;
 
       try {
@@ -591,7 +656,7 @@
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.title = 'Удалить';
-      deleteBtn.className = 'p-1.5 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition flex-shrink-0 cursor-pointer';
+      deleteBtn.className = 'edit-control p-1.5 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition flex-shrink-0 cursor-pointer';
       deleteBtn.innerHTML = `
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -599,6 +664,7 @@
       `;
       deleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!isEditMode) return;
         deleteImage(filename);
       });
 
@@ -622,6 +688,7 @@
     }
 
     async function deleteImage(filename) {
+      if (!isEditMode) return;
       if (!confirm('Удалить фотографию?')) return;
 
       const currentPath = getCurrentPath();
@@ -660,6 +727,7 @@
     }
 
     async function uploadFiles(files) {
+      if (!isEditMode) return;
       if (!files || files.length === 0 || isUploading) return;
 
       const validFiles = Array.from(files).filter(file => VALID_EXTENSIONS.test(file.name));
@@ -712,6 +780,7 @@
 
     async function handleCreateAlbum(e) {
       e.preventDefault();
+      if (!isEditMode) return;
       const name = albumNameInput.value.trim();
       if (!name) return;
 
@@ -742,6 +811,7 @@
     }
 
     function openAlbumDialog() {
+      if (!isEditMode) return;
       const currentPath = getCurrentPath();
       albumModalTarget.textContent = currentPath
         ? `Альбом будет создан внутри: /${currentPath}/`
@@ -800,10 +870,13 @@
       updateLightboxView();
     }
 
-    uploadBtn.addEventListener('click', () => fileInput.click());
+    authBtn.addEventListener('click', toggleEditMode);
+    uploadBtn.addEventListener('click', () => {
+      if (isEditMode) fileInput.click();
+    });
 
     fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files.length > 0) {
+      if (isEditMode && e.target.files && e.target.files.length > 0) {
         uploadFiles(e.target.files);
       }
     });
@@ -822,6 +895,7 @@
 
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
+      if (!isEditMode) return;
       dragCounter++;
       const currentPath = getCurrentPath();
       dropTargetText.textContent = currentPath
@@ -831,10 +905,14 @@
       dropOverlay.classList.add('flex');
     });
 
-    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!isEditMode) return;
+    });
 
     window.addEventListener('dragleave', (e) => {
       e.preventDefault();
+      if (!isEditMode) return;
       dragCounter--;
       if (dragCounter <= 0) {
         dragCounter = 0;
@@ -845,6 +923,7 @@
 
     window.addEventListener('drop', (e) => {
       e.preventDefault();
+      if (!isEditMode) return;
       dragCounter = 0;
       dropOverlay.classList.add('hidden');
       dropOverlay.classList.remove('flex');
@@ -860,7 +939,7 @@
     lightboxNext.addEventListener('click', showNextImage);
     lightboxDelete.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (activeLightboxIndex >= 0 && sortedImageList[activeLightboxIndex]) {
+      if (isEditMode && activeLightboxIndex >= 0 && sortedImageList[activeLightboxIndex]) {
         deleteImage(sortedImageList[activeLightboxIndex]);
       }
     });
@@ -901,6 +980,8 @@
       currentDirs.clear();
       fetchImages();
     });
+
+    updateEditModeUI();
 
     if (!location.hash) {
       location.hash = '#/';

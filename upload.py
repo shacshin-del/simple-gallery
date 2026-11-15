@@ -142,7 +142,17 @@ class UploadHandler(BaseHTTPRequestHandler):
         self.send_json({"error": msg, "status": code}, status=code)
 
     def do_GET(self):
-        self.send_json({"error": "Method Not Allowed"}, status=405)
+        try:
+            parsed_url = urllib.parse.urlparse(self.path)
+            clean_path = parsed_url.path.rstrip('/') or '/'
+
+            if clean_path == '/auth-check':
+                self.send_json({"ok": True}, status=200)
+                return
+
+            self.send_json({"error": "Method Not Allowed"}, status=405)
+        except Exception as e:
+            self.send_json({"error": f"Internal server error: {e}"}, status=500)
 
     def do_POST(self):
         try:
