@@ -7,16 +7,25 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
-  <header class="sticky top-0 z-10 px-6 py-4 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between">
-    <h1 class="text-xl font-semibold tracking-tight text-white">Галерея</h1>
+  <header class="sticky top-0 z-30 px-6 py-4 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <div class="flex items-center gap-2 text-sm text-slate-400 mr-2">
+      <h1 class="text-xl font-semibold tracking-tight text-white cursor-pointer select-none" onclick="navigateTo('')">Галерея</h1>
+      <div class="flex items-center gap-2 text-sm text-slate-400">
         <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
         <span id="counter">0 фото</span>
       </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button id="newAlbumBtn" type="button" title="Создать альбом" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
+        </svg>
+        <span class="hidden sm:inline">Новый альбом</span>
+      </button>
 
       <input id="fileInput" type="file" multiple accept="image/*" class="hidden">
-      <button id="uploadBtn" type="button" title="Загрузить фото" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
+      <button id="uploadBtn" type="button" title="Загрузить фото в текущий альбом" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
         <svg id="uploadIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
         </svg>
@@ -27,10 +36,17 @@
         <svg id="refreshIcon" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
-        <span>Обновить</span>
+        <span class="hidden sm:inline">Обновить</span>
       </button>
     </div>
   </header>
+
+  <!-- Breadcrumbs Bar -->
+  <nav class="border-b border-slate-800/80 bg-slate-900/40 px-6 py-2.5 backdrop-blur-sm">
+    <div id="breadcrumbs" class="max-w-7xl mx-auto flex items-center gap-1.5 text-sm text-slate-400 overflow-x-auto no-scrollbar">
+      <!-- Динамически заполняется -->
+    </div>
+  </nav>
 
   <main class="flex-1 max-w-7xl w-full mx-auto p-6">
     <div id="gallery" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
@@ -42,8 +58,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
           </svg>
         </div>
-        <h2 class="text-lg md:text-xl font-semibold text-slate-200">Галерея пока пуста</h2>
-        <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+        <h2 id="emptyStateTitle" class="text-lg md:text-xl font-semibold text-slate-200">Галерея пока пуста</h2>
+        <p id="emptyStateDesc" class="mt-2 text-sm text-slate-400 leading-relaxed">
           Загрузите изображения кнопкой сверху или перетащите их прямо в это окно.
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-1.5 text-xs text-slate-500 font-mono">
@@ -57,6 +73,26 @@
     </div>
   </main>
 
+  <!-- Create Album Modal -->
+  <div id="albumModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Новый альбом</h3>
+        <button id="closeAlbumModal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 mb-4" id="albumModalTarget">Альбом будет создан в текущей папке</p>
+      <form id="albumForm">
+        <input id="albumNameInput" type="text" placeholder="Название альбома (например: 2026-trip)" required maxlength="80" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition mb-5">
+        <div class="flex justify-end gap-2.5">
+          <button id="cancelAlbumBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 transition cursor-pointer">Отмена</button>
+          <button id="submitAlbumBtn" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white shadow-sm transition cursor-pointer">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Drag-and-drop overlay -->
   <div id="dropOverlay" class="fixed inset-0 z-40 hidden pointer-events-none bg-slate-950/85 backdrop-blur-md flex-col items-center justify-center p-6 transition-all duration-200">
     <div class="max-w-lg w-full rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-500/10 p-12 text-center shadow-2xl">
@@ -66,7 +102,7 @@
         </svg>
       </div>
       <h3 class="text-xl font-semibold text-white">Перетащите файлы сюда</h3>
-      <p class="mt-2 text-sm text-slate-300">Отпустите файлы для начала загрузки в галерею</p>
+      <p id="dropTargetText" class="mt-2 text-sm text-slate-300">Отпустите файлы для начала загрузки в галерею</p>
     </div>
   </div>
 
@@ -119,16 +155,27 @@
     const VALID_EXTENSIONS = /\.(jpe?g|png|webp|gif|avif)$/i;
     const galleryEl = document.getElementById('gallery');
     const emptyStateEl = document.getElementById('emptyState');
+    const emptyStateTitle = document.getElementById('emptyStateTitle');
+    const emptyStateDesc = document.getElementById('emptyStateDesc');
     const counterEl = document.getElementById('counter');
+    const breadcrumbsEl = document.getElementById('breadcrumbs');
     const refreshBtn = document.getElementById('refreshBtn');
     const refreshIcon = document.getElementById('refreshIcon');
 
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadBtnText = document.getElementById('uploadBtnText');
-    const uploadIcon = document.getElementById('uploadIcon');
     const dropOverlay = document.getElementById('dropOverlay');
+    const dropTargetText = document.getElementById('dropTargetText');
     const toast = document.getElementById('toast');
+
+    const newAlbumBtn = document.getElementById('newAlbumBtn');
+    const albumModal = document.getElementById('albumModal');
+    const albumModalTarget = document.getElementById('albumModalTarget');
+    const albumForm = document.getElementById('albumForm');
+    const albumNameInput = document.getElementById('albumNameInput');
+    const closeAlbumModal = document.getElementById('closeAlbumModal');
+    const cancelAlbumBtn = document.getElementById('cancelAlbumBtn');
 
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
@@ -140,11 +187,80 @@
     const lightboxNext = document.getElementById('lightboxNext');
 
     let currentImages = new Set();
+    let currentDirs = new Set();
     let sortedImageList = [];
     let activeLightboxIndex = -1;
     let isFetching = false;
     let isUploading = false;
     let toastTimeout = null;
+
+    function getCurrentPath() {
+      const raw = location.hash.replace(/^#\/?/, '').replace(/\/+$/, '');
+      if (!raw) return '';
+      try {
+        return decodeURIComponent(raw);
+      } catch (e) {
+        return raw;
+      }
+    }
+
+    function navigateTo(path) {
+      if (!path) {
+        location.hash = '#/';
+      } else {
+        const segments = path.split('/').filter(Boolean);
+        location.hash = '#/' + segments.map(encodeURIComponent).join('/');
+      }
+    }
+
+    function getEncodedPath(path) {
+      if (!path) return '';
+      return path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+    }
+
+    function updateBreadcrumbs(path) {
+      breadcrumbsEl.innerHTML = '';
+
+      const homeLink = document.createElement('button');
+      homeLink.className = 'flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer';
+      homeLink.innerHTML = `
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+        </svg>
+        <span>Главная</span>
+      `;
+      homeLink.addEventListener('click', () => navigateTo(''));
+      breadcrumbsEl.appendChild(homeLink);
+
+      if (!path) return;
+
+      const segments = path.split('/').filter(Boolean);
+      let cumulativePath = '';
+
+      segments.forEach((seg, idx) => {
+        const sep = document.createElement('span');
+        sep.className = 'text-slate-600 select-none';
+        sep.textContent = '/';
+        breadcrumbsEl.appendChild(sep);
+
+        cumulativePath += (cumulativePath ? '/' : '') + seg;
+        const targetPath = cumulativePath;
+
+        const isLast = idx === segments.length - 1;
+        if (isLast) {
+          const currentSpan = document.createElement('span');
+          currentSpan.className = 'px-2 py-1 rounded-md text-emerald-400 font-medium select-none truncate max-w-xs';
+          currentSpan.textContent = seg;
+          breadcrumbsEl.appendChild(currentSpan);
+        } else {
+          const segBtn = document.createElement('button');
+          segBtn.className = 'px-2 py-1 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer truncate max-w-xs';
+          segBtn.textContent = seg;
+          segBtn.addEventListener('click', () => navigateTo(targetPath));
+          breadcrumbsEl.appendChild(segBtn);
+        }
+      });
+    }
 
     function showToast(message, type = 'success') {
       clearTimeout(toastTimeout);
@@ -167,41 +283,87 @@
       isFetching = true;
       refreshIcon.classList.add('animate-spin');
 
+      const currentPath = getCurrentPath();
+      updateBreadcrumbs(currentPath);
+
+      const encodedPath = getEncodedPath(currentPath);
+      const url = `/photos/${encodedPath ? encodedPath + '/' : ''}`;
+
       try {
-        const response = await fetch('/photos/', { cache: 'no-cache' });
-        if (!response.ok) return;
+        const response = await fetch(url, { cache: 'no-cache' });
+        if (!response.ok) {
+          if (response.status === 404 && currentPath) {
+            showToast('Альбом не найден, возврат на главную', 'error');
+            navigateTo('');
+          }
+          return;
+        }
 
         const data = await response.json();
+
+        const dirs = data
+          .filter(item => item.type === 'directory')
+          .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
         const sortedImages = data
           .filter(item => item.type === 'file' && VALID_EXTENSIONS.test(item.name))
           .sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
 
         sortedImageList = sortedImages.map(item => item.name);
-        const newSet = new Set(sortedImageList);
+        const newImgSet = new Set(sortedImageList);
+        const newDirSet = new Set(dirs.map(d => d.name));
 
-        // Удаление карточек для удаленных файлов
+        // Удаление карточек удаленных элементов
         for (const filename of currentImages) {
-          if (!newSet.has(filename)) {
+          if (!newImgSet.has(filename)) {
             const card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
             if (card) card.remove();
           }
         }
+        for (const dirname of currentDirs) {
+          if (!newDirSet.has(dirname)) {
+            const card = document.querySelector(`[data-dirname="${CSS.escape(dirname)}"]`);
+            if (card) card.remove();
+          }
+        }
 
-        // Добавление новых и упорядочивание существующих элементов от новых к старым
-        for (const filename of sortedImageList) {
-          let card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
+        // Рендеринг карточек папок (всегда впереди)
+        for (const dir of dirs) {
+          let card = document.querySelector(`[data-dirname="${CSS.escape(dir.name)}"]`);
           if (!card) {
-            card = createCard(filename);
+            card = createDirectoryCard(dir.name, currentPath);
           }
           galleryEl.appendChild(card);
         }
 
-        currentImages = newSet;
+        // Рендеринг карточек фото
+        for (const filename of sortedImageList) {
+          let card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
+          if (!card) {
+            card = createFileCard(filename, currentPath);
+          }
+          galleryEl.appendChild(card);
+        }
 
-        counterEl.textContent = `${sortedImageList.length} фото`;
-        emptyStateEl.classList.toggle('hidden', sortedImageList.length > 0);
+        currentImages = newImgSet;
+        currentDirs = newDirSet;
 
-        // Если открыт lightbox, проверяем актуальность текущей фотографии
+        // Счётчик
+        const counts = [];
+        if (dirs.length > 0) counts.push(`${dirs.length} альб.`);
+        counts.push(`${sortedImageList.length} фото`);
+        counterEl.textContent = counts.join(', ');
+
+        const isEmpty = dirs.length === 0 && sortedImageList.length === 0;
+        emptyStateEl.classList.toggle('hidden', !isEmpty);
+        if (isEmpty) {
+          emptyStateTitle.textContent = currentPath ? 'В этом альбоме пока ничего нет' : 'Галерея пока пуста';
+          emptyStateDesc.textContent = currentPath
+            ? 'Создайте вложенный альбом или загрузите фото в текущую папку.'
+            : 'Загрузите изображения кнопкой сверху или перетащите их прямо в это окно.';
+        }
+
+        // Синхронизация Lightbox
         if (activeLightboxIndex !== -1) {
           const currentFilename = lightboxTitle.textContent;
           const newIndex = sortedImageList.indexOf(currentFilename);
@@ -216,7 +378,7 @@
           }
         }
       } catch (err) {
-        console.error('Ошибка обновления списка изображений:', err);
+        console.error('Ошибка обновления списка:', err);
       } finally {
         setTimeout(() => {
           refreshIcon.classList.remove('animate-spin');
@@ -225,58 +387,38 @@
       }
     }
 
-    async function uploadFiles(files) {
-      if (!files || files.length === 0 || isUploading) return;
+    function createDirectoryCard(dirName, currentPath) {
+      const card = document.createElement('div');
+      card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/80 hover:border-emerald-500/50 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/20 flex flex-col items-center justify-center p-6 text-center select-none';
+      card.setAttribute('data-dirname', dirName);
 
-      const validFiles = Array.from(files).filter(file => VALID_EXTENSIONS.test(file.name));
-      if (validFiles.length === 0) {
-        showToast('Поддерживаются только форматы: JPG, PNG, WebP, GIF, AVIF', 'error');
-        return;
-      }
+      const targetPath = currentPath ? `${currentPath}/${dirName}` : dirName;
 
-      isUploading = true;
-      uploadBtn.disabled = true;
-      uploadBtn.classList.add('opacity-75', 'cursor-not-allowed');
-      uploadBtnText.textContent = 'Загрузка...';
+      card.innerHTML = `
+        <div class="h-16 w-16 mb-4 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+          </svg>
+        </div>
+        <span class="text-xs uppercase tracking-wider font-semibold text-emerald-500/80 mb-1">Альбом</span>
+        <h4 class="text-sm font-medium text-slate-100 group-hover:text-emerald-300 transition truncate max-w-full" title="${dirName}">${dirName}</h4>
+      `;
 
-      const formData = new FormData();
-      for (const file of validFiles) {
-        formData.append('files', file, file.name);
-      }
+      card.addEventListener('click', () => {
+        navigateTo(targetPath);
+      });
 
-      try {
-        const response = await fetch('/upload', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!response.ok) {
-          throw new Error(`Ошибка сервера: ${response.status}`);
-        }
-
-        const result = await response.json();
-        const uploadedCount = result.uploaded ? result.uploaded.length : 0;
-        showToast(`Успешно загружено фото: ${uploadedCount}`);
-        await fetchImages();
-      } catch (err) {
-        console.error('Ошибка при загрузке:', err);
-        showToast('Не удалось загрузить файлы', 'error');
-      } finally {
-        isUploading = false;
-        uploadBtn.disabled = false;
-        uploadBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-        uploadBtnText.textContent = 'Загрузить';
-        fileInput.value = '';
-      }
+      return card;
     }
 
-    function createCard(filename) {
+    function createFileCard(filename, currentPath) {
       const card = document.createElement('div');
       card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
       card.setAttribute('data-filename', filename);
 
+      const encodedPath = getEncodedPath(currentPath);
       const encodedFilename = encodeURIComponent(filename);
-      const photoUrl = `/photos/${encodedFilename}`;
+      const photoUrl = `/photos/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
 
       const img = document.createElement('img');
       img.src = photoUrl;
@@ -322,6 +464,106 @@
       return card;
     }
 
+    async function uploadFiles(files) {
+      if (!files || files.length === 0 || isUploading) return;
+
+      const validFiles = Array.from(files).filter(file => VALID_EXTENSIONS.test(file.name));
+      if (validFiles.length === 0) {
+        showToast('Поддерживаются только форматы: JPG, PNG, WebP, GIF, AVIF', 'error');
+        return;
+      }
+
+      isUploading = true;
+      uploadBtn.disabled = true;
+      uploadBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      uploadBtnText.textContent = 'Загрузка...';
+
+      const currentPath = getCurrentPath();
+      const formData = new FormData();
+      formData.append('album', currentPath);
+      for (const file of validFiles) {
+        formData.append('files', file, file.name);
+      }
+
+      const encodedPath = getEncodedPath(currentPath);
+      const uploadUrl = `/upload?album=${encodedPath}`;
+
+      try {
+        const response = await fetch(uploadUrl, {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error(`Ошибка сервера: ${response.status}`);
+        }
+
+        const result = await response.json();
+        const uploadedCount = result.uploaded ? result.uploaded.length : 0;
+        const targetLabel = currentPath ? ` в альбом "${currentPath}"` : '';
+        showToast(`Успешно загружено фото: ${uploadedCount}${targetLabel}`);
+        await fetchImages();
+      } catch (err) {
+        console.error('Ошибка при загрузке:', err);
+        showToast('Не удалось загрузить файлы', 'error');
+      } finally {
+        isUploading = false;
+        uploadBtn.disabled = false;
+        uploadBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+        uploadBtnText.textContent = 'Загрузить';
+        fileInput.value = '';
+      }
+    }
+
+    async function handleCreateAlbum(e) {
+      e.preventDefault();
+      const name = albumNameInput.value.trim();
+      if (!name) return;
+
+      const currentPath = getCurrentPath();
+
+      try {
+        const response = await fetch('/create-album', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            parent: currentPath,
+            name: name
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(errText || 'Ошибка создания альбома');
+        }
+
+        const result = await response.json();
+        showToast(`Альбом "${name}" успешно создан`);
+        closeAlbumDialog();
+        // Переход в только что созданный альбом
+        navigateTo(result.album || (currentPath ? `${currentPath}/${name}` : name));
+      } catch (err) {
+        console.error(err);
+        showToast('Не удалось создать альбом', 'error');
+      }
+    }
+
+    function openAlbumDialog() {
+      const currentPath = getCurrentPath();
+      albumModalTarget.textContent = currentPath
+        ? `Альбом будет создан внутри: /${currentPath}/`
+        : 'Альбом будет создан в корне галереи';
+      albumNameInput.value = '';
+      albumModal.classList.remove('hidden');
+      albumModal.classList.add('flex');
+      setTimeout(() => albumNameInput.focus(), 50);
+    }
+
+    function closeAlbumDialog() {
+      albumModal.classList.add('hidden');
+      albumModal.classList.remove('flex');
+    }
+
     function openLightbox(index) {
       if (index < 0 || index >= sortedImageList.length) return;
       activeLightboxIndex = index;
@@ -339,9 +581,11 @@
 
     function updateLightboxView() {
       if (activeLightboxIndex < 0 || activeLightboxIndex >= sortedImageList.length) return;
+      const currentPath = getCurrentPath();
       const filename = sortedImageList[activeLightboxIndex];
+      const encodedPath = getEncodedPath(currentPath);
       const encodedFilename = encodeURIComponent(filename);
-      const photoUrl = `/photos/${encodedFilename}`;
+      const photoUrl = `/photos/${encodedPath ? encodedPath + '/' : ''}${encodedFilename}`;
 
       lightboxImg.src = photoUrl;
       lightboxTitle.textContent = filename;
@@ -363,9 +607,7 @@
       updateLightboxView();
     }
 
-    uploadBtn.addEventListener('click', () => {
-      fileInput.click();
-    });
+    uploadBtn.addEventListener('click', () => fileInput.click());
 
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files.length > 0) {
@@ -373,19 +615,30 @@
       }
     });
 
-    // Drag-and-Drop handling
+    newAlbumBtn.addEventListener('click', openAlbumDialog);
+    closeAlbumModal.addEventListener('click', closeAlbumDialog);
+    cancelAlbumBtn.addEventListener('click', closeAlbumDialog);
+    albumForm.addEventListener('submit', handleCreateAlbum);
+
+    albumModal.addEventListener('click', (e) => {
+      if (e.target === albumModal) closeAlbumDialog();
+    });
+
+    // Drag-and-Drop
     let dragCounter = 0;
 
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
       dragCounter++;
+      const currentPath = getCurrentPath();
+      dropTargetText.textContent = currentPath
+        ? `Отпустите файлы для загрузки в "${currentPath}"`
+        : 'Отпустите файлы для начала загрузки в галерею';
       dropOverlay.classList.remove('hidden');
       dropOverlay.classList.add('flex');
     });
 
-    window.addEventListener('dragover', (e) => {
-      e.preventDefault();
-    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
 
     window.addEventListener('dragleave', (e) => {
       e.preventDefault();
@@ -408,9 +661,7 @@
       }
     });
 
-    refreshBtn.addEventListener('click', () => {
-      fetchImages();
-    });
+    refreshBtn.addEventListener('click', () => fetchImages());
 
     lightboxPrev.addEventListener('click', showPrevImage);
     lightboxNext.addEventListener('click', showNextImage);
@@ -423,18 +674,41 @@
     });
 
     window.addEventListener('keydown', (e) => {
-      if (lightbox.classList.contains('hidden')) return;
-
       if (e.key === 'Escape') {
-        closeLightbox();
-      } else if (e.key === 'ArrowLeft') {
-        showPrevImage();
-      } else if (e.key === 'ArrowRight') {
-        showNextImage();
+        if (!albumModal.classList.contains('hidden')) {
+          closeAlbumDialog();
+          return;
+        }
+        if (!lightbox.classList.contains('hidden')) {
+          closeLightbox();
+          return;
+        }
+      }
+
+      if (!lightbox.classList.contains('hidden')) {
+        if (e.key === 'ArrowLeft') {
+          showPrevImage();
+        } else if (e.key === 'ArrowRight') {
+          showNextImage();
+        }
       }
     });
 
-    fetchImages();
+    // Маршрутизация по хэшу
+    window.addEventListener('hashchange', () => {
+      closeLightbox();
+      galleryEl.innerHTML = '';
+      currentImages.clear();
+      currentDirs.clear();
+      fetchImages();
+    });
+
+    if (!location.hash) {
+      location.hash = '#/';
+    } else {
+      fetchImages();
+    }
+
     setInterval(fetchImages, 5000);
   </script>
 </body>
