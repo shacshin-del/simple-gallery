@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-https://github.com/YOUR_USER/simple-gallery.git}"
+REPO_URL="${REPO_URL:-https://github.com/ВАШ_ЛОГИН_GITHUB/simple-gallery.git}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/simple-site}"
 RESET_PASS="${RESET_PASS:-0}"
 GALLERY_USER="${GALLERY_USER:-admin}"
