@@ -1,2 +1,8 @@
 .htpasswd
 .aider*
+__pycache__/
+*.pyc
+*.log
+html/photos/*
+html/photos/.thumbs/
+!html/photos/.gitkeep
