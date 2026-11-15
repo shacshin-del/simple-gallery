@@ -282,6 +282,20 @@
       }, 4000);
     }
 
+    async function parseJsonResponse(response) {
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        if (!response.ok) {
+          throw new Error(`Ошибка сервера (${response.status}): ${response.statusText || 'Неверный ответ'}`);
+        }
+        throw new Error('Сервер вернул некорректный ответ (не JSON)');
+      }
+      return data;
+    }
+
     async function fetchImages() {
       if (isFetching) return;
       isFetching = true;
@@ -498,7 +512,7 @@
           })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
         if (!response.ok || !data.ok) {
           throw new Error(data.error || 'Ошибка переименования альбома');
         }
@@ -521,7 +535,7 @@
           body: JSON.stringify({ path: albumPath })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
         if (!response.ok || !data.ok) {
           throw new Error(data.error || 'Ошибка удаления альбома');
         }
@@ -620,7 +634,7 @@
           body: JSON.stringify({ path: relativeFilePath })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
         if (!response.ok || !data.ok) {
           throw new Error(data.error || 'Ошибка удаления фотографии');
         }
@@ -675,7 +689,7 @@
           body: formData
         });
 
-        const result = await response.json();
+        const result = await parseJsonResponse(response);
         if (!response.ok || !result.ok) {
           throw new Error(result.error || `Ошибка сервера: ${response.status}`);
         }
@@ -713,7 +727,7 @@
           })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
         if (!response.ok || !data.ok) {
           throw new Error(data.error || 'Ошибка создания альбома');
         }
@@ -850,7 +864,6 @@
         deleteImage(sortedImageList[activeLightboxIndex]);
       }
     });
-    lightboxClose.addEventListener('close', closeLightbox);
     lightboxClose.addEventListener('click', closeLightbox);
 
     lightbox.addEventListener('click', (e) => {

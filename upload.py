@@ -130,30 +130,48 @@ class UploadHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_error(self, code, message=None, explain=None):
+        msg = message
+        if not msg:
+            if hasattr(self, 'responses') and code in self.responses:
+                msg = self.responses[code][0]
+            else:
+                msg = "Error"
+        if explain:
+            msg = f"{msg}: {explain}"
+        self.send_json({"error": msg, "status": code}, status=code)
+
+    def do_GET(self):
+        self.send_json({"error": "Method Not Allowed"}, status=405)
+
     def do_POST(self):
-        parsed_url = urllib.parse.urlparse(self.path)
+        try:
+            parsed_url = urllib.parse.urlparse(self.path)
+            clean_path = parsed_url.path.rstrip('/') or '/'
 
-        if parsed_url.path == '/create-album':
-            self.handle_create_album()
-            return
+            if clean_path == '/create-album':
+                self.handle_create_album()
+                return
 
-        if parsed_url.path == '/rename-album':
-            self.handle_rename_album()
-            return
+            if clean_path == '/rename-album':
+                self.handle_rename_album()
+                return
 
-        if parsed_url.path == '/delete-album':
-            self.handle_delete_album()
-            return
+            if clean_path == '/delete-album':
+                self.handle_delete_album()
+                return
 
-        if parsed_url.path == '/upload':
-            self.handle_upload(parsed_url)
-            return
+            if clean_path == '/upload':
+                self.handle_upload(parsed_url)
+                return
 
-        if parsed_url.path == '/delete':
-            self.handle_delete()
-            return
+            if clean_path == '/delete':
+                self.handle_delete()
+                return
 
-        self.send_error(404, "Not Found")
+            self.send_json({"error": "Not Found"}, status=404)
+        except Exception as e:
+            self.send_json({"error": f"Internal server error: {e}"}, status=500)
 
     def handle_create_album(self):
         try:
