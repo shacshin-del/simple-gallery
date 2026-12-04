@@ -36,6 +36,19 @@
         <span class="hidden md:inline">Обновить превью</span>
       </button>
 
+      <label class="edit-control flex items-center gap-1.5 px-2.5 rounded-lg bg-slate-800 border border-slate-700/60 text-sm text-slate-200 shadow-sm">
+        <svg class="w-4 h-4 text-sky-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 8h12M9 12h6M10 16h4M11 20h2"></path>
+        </svg>
+        <span class="sr-only">Сортировка файлов</span>
+        <select id="sortSelect" title="Сортировка файлов" class="h-8 max-w-32 bg-transparent border-0 text-slate-200 text-sm focus:outline-none cursor-pointer">
+          <option value="newest" class="bg-slate-900">Сначала новые</option>
+          <option value="oldest" class="bg-slate-900">Сначала старые</option>
+          <option value="nameAsc" class="bg-slate-900">По имени А-Я</option>
+          <option value="nameDesc" class="bg-slate-900">По имени Я-А</option>
+        </select>
+      </label>
+
       <button id="newAlbumBtn" type="button" title="Создать альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
@@ -204,6 +217,7 @@
 
     const rebuildThumbsBtn = document.getElementById('rebuildThumbsBtn');
     const rebuildThumbsIcon = document.getElementById('rebuildThumbsIcon');
+    const sortSelect = document.getElementById('sortSelect');
 
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
@@ -244,6 +258,7 @@
     let isUploading = false;
     let isRebuildingThumbs = false;
     let toastTimeout = null;
+    let imageSortMode = sessionStorage.getItem('imageSortMode') || 'newest';
 
     function updateEditModeUI() {
       if (isEditMode) {
@@ -265,7 +280,13 @@
       if (isEditMode) {
         sessionStorage.removeItem('isEditMode');
         isEditMode = false;
+        if (sortSelect) {
+          sortSelect.value = ['newest', 'oldest', 'nameAsc', 'nameDesc'].includes(imageSortMode)
+            ? imageSortMode
+            : 'newest';
+        }
         updateEditModeUI();
+        fetchImages();
         showToast('Режим редактирования отключен');
       } else {
         try {
@@ -274,6 +295,7 @@
             sessionStorage.setItem('isEditMode', 'true');
             isEditMode = true;
             updateEditModeUI();
+            fetchImages();
             showToast('Вход выполнен. Режим редактирования активирован');
           } else if (response.status === 401) {
             showToast('Требуется авторизация', 'error');
@@ -398,6 +420,29 @@
       return data;
     }
 
+    function sortImageItems(items) {
+      const activeSortMode = isEditMode ? imageSortMode : 'newest';
+      const sortedItems = [...items];
+
+      switch (activeSortMode) {
+        case 'oldest':
+          return sortedItems.sort((a, b) => new Date(a.mtime) - new Date(b.mtime));
+        case 'nameAsc':
+          return sortedItems.sort((a, b) => a.name.localeCompare(b.name, 'ru', {
+            numeric: true,
+            sensitivity: 'base'
+          }));
+        case 'nameDesc':
+          return sortedItems.sort((a, b) => b.name.localeCompare(a.name, 'ru', {
+            numeric: true,
+            sensitivity: 'base'
+          }));
+        case 'newest':
+        default:
+          return sortedItems.sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
+      }
+    }
+
     async function fetchImages() {
       if (isFetching) return;
       isFetching = true;
@@ -425,9 +470,9 @@
           .filter(item => item.type === 'directory' && !item.name.startsWith('.'))
           .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
-        const sortedImages = data
-          .filter(item => item.type === 'file' && !item.name.startsWith('.') && VALID_EXTENSIONS.test(item.name))
-          .sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
+        const imageItems = data
+          .filter(item => item.type === 'file' && !item.name.startsWith('.') && VALID_EXTENSIONS.test(item.name));
+        const sortedImages = sortImageItems(imageItems);
 
         sortedImageList = sortedImages.map(item => item.name);
         const newImgSet = new Set(sortedImageList);
@@ -991,6 +1036,12 @@
 
     authBtn.addEventListener('click', toggleEditMode);
     rebuildThumbsBtn.addEventListener('click', handleRebuildThumbs);
+    sortSelect.addEventListener('change', () => {
+      if (!isEditMode) return;
+      imageSortMode = sortSelect.value;
+      sessionStorage.setItem('imageSortMode', imageSortMode);
+      fetchImages();
+    });
     uploadBtn.addEventListener('click', () => {
       if (isEditMode && !isUploading) fileInput.click();
     });
