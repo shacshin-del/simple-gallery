@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 *.log
+node_modules/
 html/photos/*
 html/photos/.thumbs/
 !html/photos/.gitkeep

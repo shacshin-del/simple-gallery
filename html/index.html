@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Фотогалерея</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/styles.css">
   <style>
     body:not(.edit-mode) .edit-control {
       display: none !important;
@@ -14,7 +14,7 @@
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
   <header class="sticky top-0 z-30 px-6 py-4 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold tracking-tight text-white cursor-pointer select-none" onclick="navigateTo('')">Галерея</h1>
+      <h1 class="text-xl font-semibold tracking-tight text-white cursor-pointer select-none"><a href="#/" class="text-inherit no-underline">Галерея</a></h1>
       <div class="flex items-center gap-2 text-sm text-slate-400">
         <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
         <span id="counter">0 фото</span>
@@ -22,14 +22,14 @@
     </div>
 
     <div class="flex items-center gap-2 sm:gap-3">
-      <button id="authBtn" type="button" title="Режим редактирования" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+      <button id="authBtn" type="button" title="Режим редактирования" class="touch-target flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg id="authIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
         </svg>
         <span id="authBtnText" class="hidden sm:inline">Режим редактирования</span>
       </button>
 
-      <button id="rebuildThumbsBtn" type="button" title="Пересоздать недостающие миниатюры" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+      <button id="rebuildThumbsBtn" type="button" title="Пересоздать недостающие миниатюры" class="touch-target edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg id="rebuildThumbsIcon" class="w-4 h-4 text-amber-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -41,7 +41,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 8h12M9 12h6M10 16h4M11 20h2"></path>
         </svg>
         <span class="sr-only">Сортировка файлов</span>
-        <select id="sortSelect" title="Сортировка файлов" class="h-8 max-w-32 bg-transparent border-0 text-slate-200 text-sm focus:outline-none cursor-pointer">
+        <select id="sortSelect" title="Сортировка файлов" class="touch-target h-8 max-w-32 bg-transparent border-0 text-slate-200 text-sm focus:outline-none cursor-pointer">
           <option value="newest" class="bg-slate-900">Сначала новые</option>
           <option value="oldest" class="bg-slate-900">Сначала старые</option>
           <option value="nameAsc" class="bg-slate-900">По имени А-Я</option>
@@ -49,7 +49,7 @@
         </select>
       </label>
 
-      <button id="newAlbumBtn" type="button" title="Создать альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
+      <button id="newAlbumBtn" type="button" title="Создать альбом" class="touch-target edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer">
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
         </svg>
@@ -57,14 +57,14 @@
       </button>
 
       <input id="fileInput" type="file" multiple accept="image/*" class="hidden">
-      <button id="uploadBtn" type="button" title="Загрузить фото в текущий альбом" class="edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
+      <button id="uploadBtn" type="button" title="Загрузить фото в текущий альбом" class="touch-target edit-control flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-medium text-white shadow-sm transition cursor-pointer">
         <svg id="uploadIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
         </svg>
         <span id="uploadBtnText">Загрузить</span>
       </button>
 
-      <button id="refreshBtn" type="button" title="Обновить список" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm text-slate-200 border border-slate-700/60 transition cursor-pointer">
+      <button id="refreshBtn" type="button" title="Обновить список" class="touch-target flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm text-slate-200 border border-slate-700/60 transition cursor-pointer">
         <svg id="refreshIcon" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -105,7 +105,7 @@
         <p id="emptyStateDesc" class="mt-2 text-sm text-slate-400 leading-relaxed">
           Загрузите изображения кнопкой сверху или перетащите их прямо в это окно.
         </p>
-        <div class="mt-6 flex flex-wrap justify-center gap-1.5 text-xs text-slate-500 font-mono">
+        <div class="mt-6 flex flex-wrap justify-center gap-1.5 text-xs text-slate-400 font-mono">
           <span class="px-2 py-1 rounded-md bg-slate-800/60 border border-slate-800">.jpg</span>
           <span class="px-2 py-1 rounded-md bg-slate-800/60 border border-slate-800">.png</span>
           <span class="px-2 py-1 rounded-md bg-slate-800/60 border border-slate-800">.webp</span>
@@ -121,7 +121,7 @@
     <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-white">Новый альбом</h3>
-        <button id="closeAlbumModal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+        <button id="closeAlbumModal" type="button" aria-label="Закрыть диалог создания альбома" class="touch-target text-slate-400 hover:text-white p-1 rounded-lg">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
@@ -129,8 +129,8 @@
       <form id="albumForm">
         <input id="albumNameInput" type="text" placeholder="Название альбома (например: Отпуск 2026)" required maxlength="80" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition mb-5">
         <div class="flex justify-end gap-2.5">
-          <button id="cancelAlbumBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 transition cursor-pointer">Отмена</button>
-          <button id="submitAlbumBtn" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white shadow-sm transition cursor-pointer">Создать</button>
+          <button id="cancelAlbumBtn" type="button" class="touch-target px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 transition cursor-pointer">Отмена</button>
+          <button id="submitAlbumBtn" type="submit" class="touch-target px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white shadow-sm transition cursor-pointer">Создать</button>
         </div>
       </form>
     </div>
@@ -153,37 +153,37 @@
   <div id="toast" class="fixed bottom-6 right-6 z-50 hidden max-w-sm rounded-xl px-4 py-3 shadow-lg border text-sm transition-all duration-300"></div>
 
   <!-- Lightbox -->
-  <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col justify-between bg-black/90 p-4 md:p-6 backdrop-blur-sm select-none">
-    <div class="flex items-center justify-between text-slate-300 z-10 w-full" onclick="event.stopPropagation()">
-      <div class="flex flex-col gap-1 max-w-[70%] min-w-0">
+  <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col justify-between bg-black/90 p-4 md:p-6 backdrop-blur-sm select-none" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lightboxTitle" aria-describedby="lightboxInstructions" tabindex="-1">
+    <div class="lightbox-toolbar flex w-full flex-col gap-2 text-slate-300 z-10 sm:flex-row sm:items-start sm:justify-between" onclick="event.stopPropagation()">
+      <div class="flex min-w-0 flex-col gap-1 sm:max-w-[70%]">
         <div class="flex items-center gap-3 min-w-0">
           <span id="lightboxIndex" class="text-xs md:text-sm font-mono text-slate-400 flex-shrink-0"></span>
-          <span id="lightboxTitle" class="text-xs md:text-sm font-medium text-slate-200 truncate"></span>
+          <span id="lightboxTitle" class="min-w-0 text-sm md:text-sm font-medium text-slate-200 break-all"></span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <a id="lightboxDownload" href="" download="" title="Скачать оригинал" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
+      <div class="flex w-full items-start justify-end gap-2 sm:w-auto">
+        <a id="lightboxDownload" href="" download="" title="Скачать оригинал" aria-label="Скачать оригинал" class="touch-target flex items-center justify-center rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
           </svg>
         </a>
         <div class="flex flex-col items-center">
-          <button id="lightboxLocationBtn" type="button" title="Определить место фотографии" aria-label="Определить место фотографии" class="p-2 rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition cursor-pointer">
+          <button id="lightboxLocationBtn" type="button" title="Определить место фотографии" aria-label="Определить место фотографии" class="touch-target flex items-center justify-center rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition cursor-pointer">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s7-5.686 7-12a7 7 0 10-14 0c0 6.314 7 12 7 12zm0-9a3 3 0 100-6 3 3 0 000 6z"></path>
             </svg>
           </button>
-          <div id="lightboxLocation" class="hidden mt-1 max-w-44 text-center text-[10px] leading-tight text-slate-300">
+          <div id="lightboxLocation" class="hidden mt-1 max-w-44 text-center text-xs leading-snug text-slate-300">
             <span class="photo-location-text"></span>
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="photo-location-attribution ml-1 text-sky-300 underline hidden">© OpenStreetMap</a>
           </div>
         </div>
-        <button id="lightboxDelete" type="button" title="Удалить фотографию" class="edit-control p-2 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
+        <button id="lightboxDelete" type="button" title="Удалить фотографию" aria-label="Удалить фотографию" class="touch-target edit-control flex items-center justify-center rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
           </svg>
         </button>
-        <button id="lightboxClose" type="button" title="Закрыть (Esc)" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
+        <button id="lightboxClose" type="button" title="Закрыть (Esc)" aria-label="Закрыть просмотр фото" class="touch-target flex items-center justify-center rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
           </svg>
@@ -192,7 +192,7 @@
     </div>
 
     <div class="relative flex-1 flex items-center justify-center my-2 min-h-0">
-      <button id="lightboxPrev" type="button" title="Предыдущее (Стрелка влево)" class="absolute left-2 md:left-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
+      <button id="lightboxPrev" type="button" title="Предыдущее (Стрелка влево)" aria-label="Предыдущее фото" class="touch-target absolute left-2 md:left-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
         </svg>
@@ -200,14 +200,14 @@
 
       <img id="lightboxImg" src="" alt="Просмотр фото" class="max-w-[90vw] max-h-[80vh] object-contain rounded-lg shadow-2xl transition-transform duration-200" onclick="event.stopPropagation()">
 
-      <button id="lightboxNext" type="button" title="Следующее (Стрелка вправо)" class="absolute right-2 md:right-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
+      <button id="lightboxNext" type="button" title="Следующее (Стрелка вправо)" aria-label="Следующее фото" class="touch-target absolute right-2 md:right-4 z-10 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-200 transition cursor-pointer" onclick="event.stopPropagation()">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
         </svg>
       </button>
     </div>
 
-    <div class="text-center text-xs text-slate-500 z-10 py-1" onclick="event.stopPropagation()">
+    <div id="lightboxInstructions" class="text-center text-xs text-slate-400 z-10 py-1" onclick="event.stopPropagation()">
       Стрелки ← → для навигации • Esc для закрытия
     </div>
   </div>
@@ -270,6 +270,8 @@
     let sortedImageList = [];
     let activeLightboxIndex = -1;
     let currentLightboxLocationPath = null;
+    let lightboxReturnFocus = null;
+    let lightboxBackgroundInertStates = [];
     let lightboxLocationRequestCount = 0;
     let isFetching = false;
     let isUploading = false;
@@ -282,13 +284,13 @@
         document.body.classList.add('edit-mode');
         authBtn.title = 'Выйти из режима редактирования';
         authBtnText.textContent = 'Выйти из редактирования';
-        authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 shadow-sm transition cursor-pointer active:scale-95 text-sm font-medium';
+        authBtn.className = 'touch-target flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 shadow-sm transition cursor-pointer active:scale-95 text-sm font-medium';
         authIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path>`;
       } else {
         document.body.classList.remove('edit-mode');
         authBtn.title = 'Войти в режим редактирования';
         authBtnText.textContent = 'Режим редактирования';
-        authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer';
+        authBtn.className = 'touch-target flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-slate-200 border border-slate-700/60 shadow-sm transition cursor-pointer';
         authIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>`;
       }
     }
@@ -365,7 +367,8 @@
     function updateBreadcrumbs(path) {
       breadcrumbsEl.innerHTML = '';
 
-      const homeLink = document.createElement('button');
+      const homeLink = document.createElement('a');
+      homeLink.href = '#/';
       homeLink.className = 'flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer';
       homeLink.innerHTML = `
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -373,7 +376,6 @@
         </svg>
         <span>Главная</span>
       `;
-      homeLink.addEventListener('click', () => navigateTo(''));
       breadcrumbsEl.appendChild(homeLink);
 
       if (!path) return;
@@ -395,13 +397,14 @@
           const currentSpan = document.createElement('span');
           currentSpan.className = 'px-2 py-1 rounded-md text-emerald-400 font-medium select-none truncate max-w-xs';
           currentSpan.textContent = seg;
+          currentSpan.setAttribute('aria-current', 'page');
           breadcrumbsEl.appendChild(currentSpan);
         } else {
-          const segBtn = document.createElement('button');
-          segBtn.className = 'px-2 py-1 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer truncate max-w-xs';
-          segBtn.textContent = seg;
-          segBtn.addEventListener('click', () => navigateTo(targetPath));
-          breadcrumbsEl.appendChild(segBtn);
+          const segmentLink = document.createElement('a');
+          segmentLink.href = `#/${getEncodedPath(targetPath)}`;
+          segmentLink.className = 'px-2 py-1 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer truncate max-w-xs';
+          segmentLink.textContent = seg;
+          breadcrumbsEl.appendChild(segmentLink);
         }
       });
     }
@@ -672,49 +675,52 @@
     }
 
     function createDirectoryCard(dirName, currentPath) {
-      const card = document.createElement('div');
-      card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800/80 hover:border-emerald-500/50 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/20 select-none';
+      const card = document.createElement('article');
+      card.className = 'group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/20 select-none';
       card.setAttribute('data-dirname', dirName);
 
       const targetPath = currentPath ? `${currentPath}/${dirName}` : dirName;
       const encodedTargetPath = getEncodedPath(targetPath);
 
       card.innerHTML = `
-        <!-- Фоновое изображение-обложка -->
-        <img class="album-cover absolute inset-0 w-full h-full object-cover hidden transition-transform duration-500 group-hover:scale-105" alt="${dirName}">
-        
-        <!-- Заглушка/иконка при отсутствии обложки -->
-        <div class="album-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-950 to-slate-950">
-          <div class="h-16 w-16 mb-2 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
-            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
-            </svg>
+        <a class="album-link absolute inset-0 z-0 block" href="#/${encodedTargetPath}">
+          <img class="album-cover absolute inset-0 w-full h-full object-contain bg-slate-950 hidden transition-transform duration-500 group-hover:scale-105" alt="">
+
+          <div class="album-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-950 to-slate-950">
+            <div class="h-16 w-16 mb-2 rounded-2xl bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition border border-emerald-500/20 group-hover:scale-110 duration-300">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+              </svg>
+            </div>
           </div>
-        </div>
 
-        <!-- Тёмный градиент для читаемости текста -->
-        <div class="album-gradient absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-transparent pointer-events-none"></div>
+          <div class="album-gradient absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-transparent pointer-events-none"></div>
 
-        <!-- Кнопки управления альбомом -->
-        <div class="edit-control absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
-          <button type="button" title="Переименовать альбом" class="rename-album-btn p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 shadow-md transition cursor-pointer backdrop-blur-sm">
+          <div class="absolute inset-x-0 bottom-0 p-4 z-10">
+            <span class="inline-block text-xs uppercase tracking-wider font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-800/60 px-2 py-0.5 rounded-md mb-1.5 backdrop-blur-sm">Альбом</span>
+            <h4 class="album-title text-sm font-semibold text-white group-hover:text-emerald-300 transition truncate max-w-full drop-shadow"></h4>
+          </div>
+        </a>
+
+        <div class="edit-control absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-200">
+          <button type="button" title="Переименовать альбом" aria-label="Переименовать альбом" class="rename-album-btn touch-target flex items-center justify-center p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 shadow-md transition cursor-pointer backdrop-blur-sm">
             <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
             </svg>
           </button>
-          <button type="button" title="Удалить альбом" class="delete-album-btn p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-800 text-rose-200 border border-rose-800/60 shadow-md transition cursor-pointer backdrop-blur-sm">
+          <button type="button" title="Удалить альбом" aria-label="Удалить альбом" class="delete-album-btn touch-target flex items-center justify-center p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-800 text-rose-200 border border-rose-800/60 shadow-md transition cursor-pointer backdrop-blur-sm">
             <svg class="w-3.5 h-3.5 text-rose-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
             </svg>
           </button>
         </div>
-
-        <!-- Информация об альбоме -->
-        <div class="absolute inset-x-0 bottom-0 p-4 z-10">
-          <span class="inline-block text-[10px] uppercase tracking-wider font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-800/60 px-2 py-0.5 rounded-md mb-1.5 backdrop-blur-sm">Альбом</span>
-          <h4 class="album-title text-sm font-semibold text-white group-hover:text-emerald-300 transition truncate max-w-full drop-shadow" title="${dirName}">${dirName}</h4>
-        </div>
       `;
+
+      const albumLink = card.querySelector('.album-link');
+      albumLink.setAttribute('aria-label', `Открыть альбом: ${dirName}`);
+      const albumTitle = card.querySelector('.album-title');
+      albumTitle.textContent = dirName;
+      albumTitle.title = dirName;
 
       // Асинхронное получение первой фотографии альбома в качестве обложки
       const coverImg = card.querySelector('.album-cover');
@@ -757,10 +763,6 @@
         e.stopPropagation();
         if (!isEditMode) return;
         deleteAlbum(targetPath, dirName);
-      });
-
-      card.addEventListener('click', () => {
-        navigateTo(targetPath);
       });
 
       return card;
@@ -825,12 +827,17 @@
     }
 
     function createFileCard(filename, currentPath) {
-      const card = document.createElement('div');
-      card.className = 'group relative aspect-square overflow-hidden rounded-xl bg-slate-900 border border-slate-800 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
+      const card = document.createElement('article');
+      card.className = 'group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900 border border-slate-800 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
       card.setAttribute('data-filename', filename);
 
       const photoUrl = getPhotoUrl(filename, currentPath);
       const thumbUrl = getThumbUrl(filename, currentPath);
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'photo-open absolute inset-0 z-0 block h-full w-full cursor-pointer overflow-hidden bg-slate-950 p-0 text-left';
+      trigger.setAttribute('aria-label', `Открыть фотографию: ${filename}`);
 
       const img = document.createElement('img');
       img.onerror = function() {
@@ -840,23 +847,26 @@
       img.src = thumbUrl;
       img.alt = filename;
       img.loading = 'lazy';
-      img.className = 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105';
+      img.className = 'h-full w-full object-contain transition-transform duration-300 group-hover:scale-105';
+      trigger.appendChild(img);
 
-      const overlay = document.createElement('div');
-      overlay.className = 'absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-transparent flex items-center justify-between gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300';
+      const caption = document.createElement('div');
+      caption.className = 'pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent p-3 pr-16 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100';
 
       const nameSpan = document.createElement('span');
-      nameSpan.className = 'text-xs font-medium text-slate-200 truncate select-none';
+      nameSpan.className = 'text-sm font-medium text-slate-100 truncate select-none';
       nameSpan.title = filename;
       nameSpan.textContent = filename;
+      caption.appendChild(nameSpan);
 
       const actions = document.createElement('div');
-      actions.className = 'flex items-center gap-1.5 flex-shrink-0';
+      actions.className = 'pointer-events-auto absolute bottom-2 right-2 z-20 flex items-center gap-1 flex-shrink-0 opacity-100 transition-opacity duration-300 sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100';
 
       const locationBtn = document.createElement('button');
       locationBtn.type = 'button';
       locationBtn.title = 'Определить место по GPS';
-      locationBtn.className = 'edit-control p-1.5 rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition flex-shrink-0 cursor-pointer';
+      locationBtn.setAttribute('aria-label', 'Определить место по GPS');
+      locationBtn.className = 'edit-control touch-target flex items-center justify-center p-1.5 rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition flex-shrink-0 cursor-pointer';
       locationBtn.innerHTML = `
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s7-5.686 7-12a7 7 0 10-14 0c0 6.314 7 12 7 12zm0-9a3 3 0 100-6 3 3 0 000 6z"></path>
@@ -867,7 +877,8 @@
       downloadBtn.href = photoUrl;
       downloadBtn.download = filename;
       downloadBtn.title = 'Скачать';
-      downloadBtn.className = 'p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition flex-shrink-0';
+      downloadBtn.setAttribute('aria-label', `Скачать ${filename}`);
+      downloadBtn.className = 'touch-target flex items-center justify-center p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition flex-shrink-0';
       downloadBtn.innerHTML = `
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
@@ -880,7 +891,8 @@
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.title = 'Удалить';
-      deleteBtn.className = 'edit-control p-1.5 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition flex-shrink-0 cursor-pointer';
+      deleteBtn.setAttribute('aria-label', `Удалить фотографию ${filename}`);
+      deleteBtn.className = 'edit-control touch-target flex items-center justify-center p-1.5 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition flex-shrink-0 cursor-pointer';
       deleteBtn.innerHTML = `
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -893,7 +905,7 @@
       });
 
       const locationLabel = document.createElement('div');
-      locationLabel.className = 'photo-location-label absolute bottom-12 left-2 right-2 z-10 hidden rounded-lg bg-slate-950/90 px-2 py-1.5 text-[10px] leading-snug text-slate-100 shadow-lg';
+      locationLabel.className = 'photo-location-label pointer-events-auto absolute bottom-14 left-2 right-2 z-10 hidden rounded-lg bg-slate-950/90 px-2 py-1.5 text-xs leading-snug text-slate-100 shadow-lg opacity-100 transition-opacity duration-200 sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100';
       const locationText = document.createElement('span');
       locationText.className = 'photo-location-text';
       const locationAttribution = document.createElement('a');
@@ -936,14 +948,12 @@
       actions.appendChild(downloadBtn);
       actions.appendChild(deleteBtn);
 
-      overlay.appendChild(nameSpan);
-      overlay.appendChild(actions);
-
-      card.appendChild(img);
+      card.appendChild(trigger);
       card.appendChild(locationLabel);
-      card.appendChild(overlay);
+      card.appendChild(caption);
+      card.appendChild(actions);
 
-      card.addEventListener('click', () => {
+      trigger.addEventListener('click', () => {
         const index = sortedImageList.indexOf(filename);
         if (index !== -1) {
           openLightbox(index);
@@ -1164,19 +1174,41 @@
 
     function openLightbox(index) {
       if (index < 0 || index >= sortedImageList.length) return;
+      lightboxReturnFocus = document.activeElement;
       activeLightboxIndex = index;
       updateLightboxView(true);
       lightbox.classList.remove('hidden');
       lightbox.classList.add('flex');
+      lightbox.setAttribute('aria-hidden', 'false');
+      document.documentElement.classList.add('lightbox-open');
+      lightboxBackgroundInertStates = Array.from(document.body.children)
+        .filter(element => element !== lightbox)
+        .map(element => ({ element, wasInert: element.inert }));
+      lightboxBackgroundInertStates.forEach(({ element }) => {
+        element.inert = true;
+      });
+      requestAnimationFrame(() => lightboxClose.focus());
     }
 
     function closeLightbox() {
+      if (lightbox.classList.contains('hidden')) return;
       lightbox.classList.add('hidden');
       lightbox.classList.remove('flex');
+      lightbox.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('lightbox-open');
+      lightboxBackgroundInertStates.forEach(({ element, wasInert }) => {
+        element.inert = wasInert;
+      });
+      lightboxBackgroundInertStates = [];
       lightboxImg.src = '';
       activeLightboxIndex = -1;
       currentLightboxLocationPath = null;
       lightboxLocation.classList.add('hidden');
+      const returnFocus = lightboxReturnFocus;
+      lightboxReturnFocus = null;
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
+        returnFocus.focus();
+      }
     }
 
     function updateLightboxView(resolveLocation = false) {
@@ -1324,9 +1356,32 @@
       }
 
       if (!lightbox.classList.contains('hidden')) {
-        if (e.key === 'ArrowLeft') {
+        if (e.key === 'Tab') {
+          const focusableElements = Array.from(lightbox.querySelectorAll(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )).filter(element => element.getClientRects().length > 0
+            && getComputedStyle(element).visibility !== 'hidden');
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+
+          if (!firstElement) {
+            e.preventDefault();
+            lightbox.focus();
+          } else if (e.shiftKey && document.activeElement === firstElement) {
+            e.preventDefault();
+            lastElement.focus();
+          } else if (!e.shiftKey && document.activeElement === lastElement) {
+            e.preventDefault();
+            firstElement.focus();
+          } else if (!lightbox.contains(document.activeElement)) {
+            e.preventDefault();
+            firstElement.focus();
+          }
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
           showPrevImage();
         } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
           showNextImage();
         }
       }
@@ -1349,7 +1404,13 @@
       fetchImages();
     }
 
-    setInterval(fetchImages, 5000);
+    setInterval(() => {
+      if (document.visibilityState === 'visible') fetchImages();
+    }, 30000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') fetchImages();
+    });
   </script>
 </body>
 </html>
