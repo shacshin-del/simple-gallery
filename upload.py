@@ -3,14 +3,24 @@ import json
 import os
 import re
 import shutil
+import tempfile
+import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from email.parser import BytesParser
 from PIL import Image, ImageOps
 
 PHOTOS_DIR = os.environ.get('PHOTOS_DIR', '/photos')
 THUMBS_DIR_NAME = '.thumbs'
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'}
+LOCATION_CACHE_PATH = os.path.join(PHOTOS_DIR, '.location-cache.json')
+NOMINATIM_URL = os.environ.get('NOMINATIM_URL', 'https://nominatim.openstreetmap.org/reverse')
+_location_cache = None
+_location_cache_lock = threading.Lock()
+_geocoding_lock = threading.Lock()
+_last_geocoding_request = 0.0
 
 
 def sanitize_filename(filename):
@@ -154,6 +164,181 @@ def create_thumbnail(rel_path):
         return False
 
 
+def resolve_photo_path(raw_path):
+    if not raw_path or not isinstance(raw_path, str) or '\x00' in raw_path or '..' in raw_path:
+        return None, "Недопустимый путь к фотографии"
+
+    segments = [segment for segment in re.split(r'[\\/]+', raw_path.strip()) if segment and segment != '.']
+    if not segments or any(segment.startswith('.') for segment in segments):
+        return None, "Недопустимый путь к фотографии"
+
+    base_dir = os.path.realpath(PHOTOS_DIR)
+    photo_path = os.path.realpath(os.path.join(base_dir, *segments))
+    if not photo_path.startswith(base_dir + os.sep):
+        return None, "Путь выходит за пределы каталога фотографий"
+    if os.path.splitext(photo_path)[1].lower() not in ALLOWED_EXTENSIONS:
+        return None, "Неподдерживаемый формат фотографии"
+    if not os.path.isfile(photo_path):
+        return None, "Фотография не найдена"
+
+    return photo_path, '/'.join(segments)
+
+
+def _rational_to_float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError, ZeroDivisionError) as err:
+        raise ValueError("Некорректные координаты в EXIF") from err
+
+
+def _dms_to_degrees(values, reference, positive_ref, negative_ref):
+    if not isinstance(values, (tuple, list)) or len(values) != 3:
+        raise ValueError("Некорректные координаты в EXIF")
+
+    degrees, minutes, seconds = (_rational_to_float(value) for value in values)
+    if minutes >= 60 or seconds >= 60:
+        raise ValueError("Некорректные координаты в EXIF")
+
+    if isinstance(reference, bytes):
+        reference = reference.decode('ascii', errors='ignore')
+    reference = str(reference).upper()
+    if reference not in (positive_ref, negative_ref):
+        raise ValueError("Некорректное направление координат в EXIF")
+
+    coordinate = degrees + minutes / 60 + seconds / 3600
+    return -coordinate if reference == negative_ref else coordinate
+
+
+def extract_gps_coordinates(photo_path):
+    try:
+        with Image.open(photo_path) as image:
+            gps_info = image.getexif().get_ifd(34853)
+    except (OSError, ValueError) as err:
+        raise ValueError("Не удалось прочитать метаданные фотографии") from err
+
+    if not gps_info or not all(tag in gps_info for tag in (1, 2, 3, 4)):
+        return None
+
+    latitude = _dms_to_degrees(gps_info[2], gps_info[1], 'N', 'S')
+    longitude = _dms_to_degrees(gps_info[4], gps_info[3], 'E', 'W')
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        raise ValueError("Координаты в EXIF находятся за допустимыми пределами")
+
+    return latitude, longitude
+
+
+def _location_cache_key(coordinates):
+    return f"{coordinates[0]:.5f},{coordinates[1]:.5f}"
+
+
+def _load_location_cache():
+    global _location_cache
+    if _location_cache is None:
+        if os.path.exists(LOCATION_CACHE_PATH):
+            with open(LOCATION_CACHE_PATH, 'r', encoding='utf-8') as cache_file:
+                cached_data = json.load(cache_file)
+            if not isinstance(cached_data, dict):
+                raise ValueError("Файл кэша геокодирования имеет неверный формат")
+            _location_cache = cached_data
+        else:
+            _location_cache = {}
+    return _location_cache
+
+
+def _save_location_cache(cache):
+    cache_dir = os.path.dirname(LOCATION_CACHE_PATH)
+    os.makedirs(cache_dir, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode='w',
+        encoding='utf-8',
+        dir=cache_dir,
+        prefix='.location-cache-',
+        suffix='.tmp',
+        delete=False
+    ) as cache_file:
+        json.dump(cache, cache_file, ensure_ascii=False)
+        cache_file.flush()
+        os.fsync(cache_file.fileno())
+        temporary_path = cache_file.name
+
+    os.replace(temporary_path, LOCATION_CACHE_PATH)
+
+
+def get_cached_location(coordinates):
+    with _location_cache_lock:
+        cache = _load_location_cache()
+        key = _location_cache_key(coordinates)
+        return key in cache, cache.get(key)
+
+
+def _store_cached_location(key, location):
+    with _location_cache_lock:
+        cache = _load_location_cache()
+        cache[key] = location
+        _save_location_cache(cache)
+
+
+def _normalize_reverse_geocode_result(data):
+    if not isinstance(data, dict):
+        raise ValueError("Геосервис вернул некорректный ответ")
+
+    address = data.get('address') or {}
+    if not isinstance(address, dict):
+        raise ValueError("Геосервис вернул некорректный адрес")
+
+    city = next(
+        (
+            address[key]
+            for key in ('city', 'town', 'village', 'municipality', 'hamlet')
+            if isinstance(address.get(key), str) and address[key]
+        ),
+        None
+    )
+    location = {
+        'place': data.get('name') if isinstance(data.get('name'), str) else None,
+        'city': city,
+        'country': address.get('country') if isinstance(address.get('country'), str) else None
+    }
+    return location if any(location.values()) else None
+
+
+def reverse_geocode(coordinates):
+    global _last_geocoding_request
+    cache_key = _location_cache_key(coordinates)
+
+    with _geocoding_lock:
+        cached, location = get_cached_location(coordinates)
+        if cached:
+            return location
+
+        elapsed = time.monotonic() - _last_geocoding_request
+        if elapsed < 1:
+            time.sleep(1 - elapsed)
+
+        params = urllib.parse.urlencode({
+            'lat': coordinates[0],
+            'lon': coordinates[1],
+            'format': 'jsonv2',
+            'addressdetails': 1,
+            'zoom': 18,
+            'accept-language': 'ru'
+        })
+        request = urllib.request.Request(
+            f"{NOMINATIM_URL}?{params}",
+            headers={
+                'User-Agent': 'SimpleGallery/1.0 (self-hosted photo gallery)',
+                'Accept-Language': 'ru'
+            }
+        )
+        _last_geocoding_request = time.monotonic()
+        with urllib.request.urlopen(request, timeout=15) as response:
+            result = json.loads(response.read().decode('utf-8'))
+
+        location = _normalize_reverse_geocode_result(result)
+        _store_cached_location(cache_key, location)
+        return location
+
+
 class UploadHandler(BaseHTTPRequestHandler):
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
@@ -181,6 +366,10 @@ class UploadHandler(BaseHTTPRequestHandler):
 
             if clean_path == '/auth-check':
                 self.send_json({"ok": True}, status=200)
+                return
+
+            if clean_path == '/photo-location':
+                self.handle_get_photo_location(parsed_url)
                 return
 
             self.send_json({"error": "Method Not Allowed"}, status=405)
@@ -212,6 +401,10 @@ class UploadHandler(BaseHTTPRequestHandler):
                 self.handle_delete()
                 return
 
+            if clean_path == '/photo-location':
+                self.handle_photo_location()
+                return
+
             if clean_path == '/rebuild-thumbs':
                 self.handle_rebuild_thumbs()
                 return
@@ -219,6 +412,63 @@ class UploadHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "Not Found"}, status=404)
         except Exception as e:
             self.send_json({"error": f"Internal server error: {e}"}, status=500)
+
+    def handle_get_photo_location(self, parsed_url):
+        query = urllib.parse.parse_qs(parsed_url.query)
+        raw_path = query.get('path', [''])[0]
+        photo_path, _ = resolve_photo_path(raw_path)
+        if not photo_path:
+            self.send_json({"error": "Фотография не найдена или путь недопустим"}, status=404)
+            return
+
+        try:
+            coordinates = extract_gps_coordinates(photo_path)
+            if coordinates is None:
+                self.send_json({"ok": True, "has_gps": False, "location_cached": False, "location": None}, status=200)
+                return
+
+            cached, location = get_cached_location(coordinates)
+            self.send_json({
+                "ok": True,
+                "has_gps": True,
+                "location_cached": cached,
+                "location": location if cached else None
+            }, status=200)
+        except (OSError, ValueError, json.JSONDecodeError) as err:
+            print(f"Ошибка чтения места фотографии: {err}", flush=True)
+            self.send_json({"error": "Не удалось прочитать данные о месте фотографии"}, status=500)
+
+    def handle_photo_location(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            data = json.loads(self.rfile.read(content_length).decode('utf-8'))
+        except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as err:
+            self.send_json({"error": f"Неверный формат запроса: {err}"}, status=400)
+            return
+
+        photo_path, _ = resolve_photo_path(data.get('path') if isinstance(data, dict) else None)
+        if not photo_path:
+            self.send_json({"error": "Фотография не найдена или путь недопустим"}, status=404)
+            return
+
+        try:
+            coordinates = extract_gps_coordinates(photo_path)
+            if coordinates is None:
+                self.send_json({"error": "В фотографии нет GPS-координат EXIF"}, status=422)
+                return
+
+            location = reverse_geocode(coordinates)
+            if location is None:
+                self.send_json({"error": "Для этих координат не найдено описание места"}, status=404)
+                return
+
+            self.send_json({"ok": True, "location": location}, status=200)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as err:
+            print(f"Ошибка запроса к Nominatim: {err}", flush=True)
+            self.send_json({"error": "Не удалось связаться с геосервисом. Попробуйте позже."}, status=502)
+        except (OSError, ValueError) as err:
+            print(f"Ошибка определения места фотографии: {err}", flush=True)
+            self.send_json({"error": "Не удалось определить место фотографии"}, status=500)
 
     def handle_create_album(self):
         try:

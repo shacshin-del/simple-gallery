@@ -5,6 +5,8 @@ services:
     volumes:
       - ./upload.py:/app/upload.py:ro
       - ./html/photos:/photos
+    environment:
+      NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org/reverse}
     restart: unless-stopped
 
   web:

@@ -155,9 +155,11 @@
   <!-- Lightbox -->
   <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col justify-between bg-black/90 p-4 md:p-6 backdrop-blur-sm select-none">
     <div class="flex items-center justify-between text-slate-300 z-10 w-full" onclick="event.stopPropagation()">
-      <div class="flex items-center gap-3 max-w-[65%]">
-        <span id="lightboxIndex" class="text-xs md:text-sm font-mono text-slate-400"></span>
-        <span id="lightboxTitle" class="text-xs md:text-sm font-medium text-slate-200 truncate"></span>
+      <div class="flex flex-col gap-1 max-w-[70%] min-w-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="lightboxIndex" class="text-xs md:text-sm font-mono text-slate-400 flex-shrink-0"></span>
+          <span id="lightboxTitle" class="text-xs md:text-sm font-medium text-slate-200 truncate"></span>
+        </div>
       </div>
       <div class="flex items-center gap-2">
         <a id="lightboxDownload" href="" download="" title="Скачать оригинал" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition cursor-pointer">
@@ -165,6 +167,17 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
           </svg>
         </a>
+        <div class="flex flex-col items-center">
+          <button id="lightboxLocationBtn" type="button" title="Определить место фотографии" aria-label="Определить место фотографии" class="p-2 rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s7-5.686 7-12a7 7 0 10-14 0c0 6.314 7 12 7 12zm0-9a3 3 0 100-6 3 3 0 000 6z"></path>
+            </svg>
+          </button>
+          <div id="lightboxLocation" class="hidden mt-1 max-w-44 text-center text-[10px] leading-tight text-slate-300">
+            <span class="photo-location-text"></span>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="photo-location-attribution ml-1 text-sky-300 underline hidden">© OpenStreetMap</a>
+          </div>
+        </div>
         <button id="lightboxDelete" type="button" title="Удалить фотографию" class="edit-control p-2 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-700/60 transition cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -243,6 +256,8 @@
     const lightboxImg = document.getElementById('lightboxImg');
     const lightboxTitle = document.getElementById('lightboxTitle');
     const lightboxIndex = document.getElementById('lightboxIndex');
+    const lightboxLocation = document.getElementById('lightboxLocation');
+    const lightboxLocationBtn = document.getElementById('lightboxLocationBtn');
     const lightboxDownload = document.getElementById('lightboxDownload');
     const lightboxDelete = document.getElementById('lightboxDelete');
     const lightboxClose = document.getElementById('lightboxClose');
@@ -254,6 +269,8 @@
     let currentDirs = new Set();
     let sortedImageList = [];
     let activeLightboxIndex = -1;
+    let currentLightboxLocationPath = null;
+    let lightboxLocationRequestCount = 0;
     let isFetching = false;
     let isUploading = false;
     let isRebuildingThumbs = false;
@@ -418,6 +435,106 @@
         throw new Error('Сервер вернул некорректный ответ (не JSON)');
       }
       return data;
+    }
+
+    function displayPhotoLocation(container, location) {
+      const locationText = container.querySelector('.photo-location-text');
+      locationText.textContent = [location.place, location.city, location.country]
+        .filter(Boolean)
+        .join(' · ');
+      container.classList.toggle('hidden', !locationText.textContent);
+      const attribution = container.querySelector('.photo-location-attribution');
+      if (attribution) attribution.classList.toggle('hidden', !locationText.textContent);
+    }
+
+    function displayLightboxLocationMessage(message) {
+      lightboxLocation.querySelector('.photo-location-text').textContent = message;
+      lightboxLocation.querySelector('.photo-location-attribution').classList.add('hidden');
+      lightboxLocation.classList.toggle('hidden', !message);
+    }
+
+    async function getCachedPhotoLocation(relativePath) {
+      const response = await fetch(`/photo-location?path=${encodeURIComponent(relativePath)}`);
+      const data = await parseJsonResponse(response);
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || 'Не удалось загрузить сохранённое место');
+      }
+      return {
+        hasGps: data.has_gps,
+        isCached: data.location_cached,
+        location: data.location
+      };
+    }
+
+    async function requestPhotoLocation(relativePath) {
+      const response = await fetch('/photo-location', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: relativePath })
+      });
+      const data = await parseJsonResponse(response);
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || 'Не удалось определить место');
+      }
+      return data.location;
+    }
+
+    function isCurrentLightboxPhoto(filename, currentPath) {
+      return !lightbox.classList.contains('hidden')
+        && getCurrentPath() === currentPath
+        && sortedImageList[activeLightboxIndex] === filename;
+    }
+
+    function setLightboxLocationLoading(isLoading) {
+      lightboxLocationRequestCount = Math.max(0, lightboxLocationRequestCount + (isLoading ? 1 : -1));
+      const busy = lightboxLocationRequestCount > 0;
+      lightboxLocationBtn.disabled = busy;
+      lightboxLocationBtn.classList.toggle('opacity-50', busy);
+      lightboxLocationBtn.classList.toggle('cursor-wait', busy);
+    }
+
+    async function loadLightboxPhotoLocation(filename, currentPath, shouldResolve, showSuccess = false) {
+      const relativePath = currentPath ? `${currentPath}/${filename}` : filename;
+      if (shouldResolve) setLightboxLocationLoading(true);
+
+      try {
+        const cached = await getCachedPhotoLocation(relativePath);
+        if (!isCurrentLightboxPhoto(filename, currentPath)) return;
+        if (cached.location) {
+          displayPhotoLocation(lightboxLocation, cached.location);
+          updateCardPhotoLocation(filename, cached.location);
+          return;
+        }
+        if (!cached.hasGps) {
+          displayLightboxLocationMessage('В фото нет GPS-координат');
+          return;
+        }
+        if (cached.isCached) {
+          displayLightboxLocationMessage('Место не найдено на карте');
+          return;
+        }
+        if (!shouldResolve) return;
+
+        const location = await requestPhotoLocation(relativePath);
+        if (!isCurrentLightboxPhoto(filename, currentPath)) return;
+        displayPhotoLocation(lightboxLocation, location);
+        updateCardPhotoLocation(filename, location);
+        if (showSuccess) showToast('Место фотографии определено');
+      } catch (err) {
+        console.error('Ошибка определения места фотографии:', err);
+        if (isCurrentLightboxPhoto(filename, currentPath)) {
+          displayLightboxLocationMessage('Не удалось определить место');
+          showToast(err.message || 'Не удалось определить место фотографии', 'error');
+        }
+      } finally {
+        if (shouldResolve) setLightboxLocationLoading(false);
+      }
+    }
+
+    function updateCardPhotoLocation(filename, location) {
+      const card = document.querySelector(`[data-filename="${CSS.escape(filename)}"]`);
+      const label = card && card.querySelector('.photo-location-label');
+      if (label) displayPhotoLocation(label, location);
     }
 
     function sortImageItems(items) {
@@ -736,6 +853,16 @@
       const actions = document.createElement('div');
       actions.className = 'flex items-center gap-1.5 flex-shrink-0';
 
+      const locationBtn = document.createElement('button');
+      locationBtn.type = 'button';
+      locationBtn.title = 'Определить место по GPS';
+      locationBtn.className = 'edit-control p-1.5 rounded-lg bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 transition flex-shrink-0 cursor-pointer';
+      locationBtn.innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s7-5.686 7-12a7 7 0 10-14 0c0 6.314 7 12 7 12zm0-9a3 3 0 100-6 3 3 0 000 6z"></path>
+        </svg>
+      `;
+
       const downloadBtn = document.createElement('a');
       downloadBtn.href = photoUrl;
       downloadBtn.download = filename;
@@ -765,6 +892,47 @@
         deleteImage(filename);
       });
 
+      const locationLabel = document.createElement('div');
+      locationLabel.className = 'photo-location-label absolute bottom-12 left-2 right-2 z-10 hidden rounded-lg bg-slate-950/90 px-2 py-1.5 text-[10px] leading-snug text-slate-100 shadow-lg';
+      const locationText = document.createElement('span');
+      locationText.className = 'photo-location-text';
+      const locationAttribution = document.createElement('a');
+      locationAttribution.href = 'https://www.openstreetmap.org/copyright';
+      locationAttribution.target = '_blank';
+      locationAttribution.rel = 'noopener noreferrer';
+      locationAttribution.textContent = '© OpenStreetMap';
+      locationAttribution.className = 'photo-location-attribution ml-1 text-sky-300 underline';
+      locationAttribution.addEventListener('click', (e) => e.stopPropagation());
+      locationLabel.append(locationText, locationAttribution);
+
+      const relativePath = currentPath ? `${currentPath}/${filename}` : filename;
+
+      locationBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!isEditMode || locationBtn.disabled) return;
+
+        locationBtn.disabled = true;
+        locationBtn.classList.add('opacity-50', 'cursor-wait');
+        try {
+          const location = await requestPhotoLocation(relativePath);
+          displayPhotoLocation(locationLabel, location);
+          showToast('Место фотографии определено');
+        } catch (err) {
+          console.error('Ошибка определения места фотографии:', err);
+          showToast(err.message || 'Не удалось определить место фотографии', 'error');
+        } finally {
+          locationBtn.disabled = false;
+          locationBtn.classList.remove('opacity-50', 'cursor-wait');
+        }
+      });
+
+      getCachedPhotoLocation(relativePath)
+        .then((cached) => {
+          if (cached.location) displayPhotoLocation(locationLabel, cached.location);
+        })
+        .catch((err) => console.error('Ошибка загрузки сохранённого места:', err));
+
+      actions.appendChild(locationBtn);
       actions.appendChild(downloadBtn);
       actions.appendChild(deleteBtn);
 
@@ -772,6 +940,7 @@
       overlay.appendChild(actions);
 
       card.appendChild(img);
+      card.appendChild(locationLabel);
       card.appendChild(overlay);
 
       card.addEventListener('click', () => {
@@ -996,7 +1165,7 @@
     function openLightbox(index) {
       if (index < 0 || index >= sortedImageList.length) return;
       activeLightboxIndex = index;
-      updateLightboxView();
+      updateLightboxView(true);
       lightbox.classList.remove('hidden');
       lightbox.classList.add('flex');
     }
@@ -1006,13 +1175,17 @@
       lightbox.classList.remove('flex');
       lightboxImg.src = '';
       activeLightboxIndex = -1;
+      currentLightboxLocationPath = null;
+      lightboxLocation.classList.add('hidden');
     }
 
-    function updateLightboxView() {
+    function updateLightboxView(resolveLocation = false) {
       if (activeLightboxIndex < 0 || activeLightboxIndex >= sortedImageList.length) return;
       const currentPath = getCurrentPath();
       const filename = sortedImageList[activeLightboxIndex];
       const photoUrl = getPhotoUrl(filename, currentPath);
+      const relativePath = currentPath ? `${currentPath}/${filename}` : filename;
+      const locationChanged = currentLightboxLocationPath !== relativePath;
 
       lightboxImg.src = photoUrl;
       lightboxTitle.textContent = filename;
@@ -1020,18 +1193,26 @@
       lightboxIndex.textContent = `${activeLightboxIndex + 1} / ${sortedImageList.length}`;
       lightboxDownload.href = photoUrl;
       lightboxDownload.download = filename;
+
+      if (locationChanged) {
+        currentLightboxLocationPath = relativePath;
+        displayLightboxLocationMessage('');
+      }
+      if (locationChanged || resolveLocation) {
+        loadLightboxPhotoLocation(filename, currentPath, resolveLocation);
+      }
     }
 
     function showPrevImage() {
       if (sortedImageList.length === 0) return;
       activeLightboxIndex = (activeLightboxIndex - 1 + sortedImageList.length) % sortedImageList.length;
-      updateLightboxView();
+      updateLightboxView(true);
     }
 
     function showNextImage() {
       if (sortedImageList.length === 0) return;
       activeLightboxIndex = (activeLightboxIndex + 1) % sortedImageList.length;
-      updateLightboxView();
+      updateLightboxView(true);
     }
 
     authBtn.addEventListener('click', toggleEditMode);
@@ -1108,6 +1289,14 @@
 
     lightboxPrev.addEventListener('click', showPrevImage);
     lightboxNext.addEventListener('click', showNextImage);
+    lightboxLocationBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeLightboxIndex < 0 || lightboxLocationBtn.disabled) return;
+
+      const filename = sortedImageList[activeLightboxIndex];
+      const currentPath = getCurrentPath();
+      loadLightboxPhotoLocation(filename, currentPath, true, true);
+    });
     lightboxDelete.addEventListener('click', (e) => {
       e.stopPropagation();
       if (isEditMode && activeLightboxIndex >= 0 && sortedImageList[activeLightboxIndex]) {
