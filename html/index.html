@@ -9,6 +9,23 @@
     body:not(.edit-mode) .edit-control {
       display: none !important;
     }
+
+    @media (hover: none) {
+      .photo-card .photo-caption,
+      .photo-card .photo-location-label {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .photo-card.touch-caption-visible .photo-caption {
+        opacity: 1;
+      }
+
+      .photo-card.touch-caption-visible .photo-location-label {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
@@ -277,7 +294,10 @@
     let isUploading = false;
     let isRebuildingThumbs = false;
     let toastTimeout = null;
+    const IMAGE_SORT_MODES = ['newest', 'oldest', 'nameAsc', 'nameDesc'];
     let imageSortMode = sessionStorage.getItem('imageSortMode') || 'newest';
+    if (!IMAGE_SORT_MODES.includes(imageSortMode)) imageSortMode = 'newest';
+    sortSelect.value = imageSortMode;
 
     function updateEditModeUI() {
       if (isEditMode) {
@@ -541,10 +561,9 @@
     }
 
     function sortImageItems(items) {
-      const activeSortMode = isEditMode ? imageSortMode : 'newest';
       const sortedItems = [...items];
 
-      switch (activeSortMode) {
+      switch (imageSortMode) {
         case 'oldest':
           return sortedItems.sort((a, b) => new Date(a.mtime) - new Date(b.mtime));
         case 'nameAsc':
@@ -828,7 +847,7 @@
 
     function createFileCard(filename, currentPath) {
       const card = document.createElement('article');
-      card.className = 'group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900 border border-slate-800 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
+      card.className = 'photo-card group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900 border border-slate-800 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50';
       card.setAttribute('data-filename', filename);
 
       const photoUrl = getPhotoUrl(filename, currentPath);
@@ -851,7 +870,7 @@
       trigger.appendChild(img);
 
       const caption = document.createElement('div');
-      caption.className = 'pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent p-3 pr-16 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100';
+      caption.className = 'photo-caption pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent p-3 pr-16 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100';
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'text-sm font-medium text-slate-100 truncate select-none';
@@ -954,6 +973,14 @@
       card.appendChild(actions);
 
       trigger.addEventListener('click', () => {
+        if (window.matchMedia('(hover: none)').matches && !card.classList.contains('touch-caption-visible')) {
+          document.querySelectorAll('.photo-card.touch-caption-visible').forEach((visibleCard) => {
+            visibleCard.classList.remove('touch-caption-visible');
+          });
+          card.classList.add('touch-caption-visible');
+          return;
+        }
+
         const index = sortedImageList.indexOf(filename);
         if (index !== -1) {
           openLightbox(index);
