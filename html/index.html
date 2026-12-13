@@ -965,12 +965,6 @@
         }
       });
 
-      getCachedPhotoLocation(relativePath)
-        .then((cached) => {
-          if (cached.location) displayPhotoLocation(locationLabel, cached.location);
-        })
-        .catch((err) => console.error('Ошибка загрузки сохранённого места:', err));
-
       actions.appendChild(locationBtn);
       actions.appendChild(downloadBtn);
       actions.appendChild(deleteBtn);
