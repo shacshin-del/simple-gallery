@@ -16,11 +16,50 @@ PHOTOS_DIR = os.environ.get('PHOTOS_DIR', '/photos')
 THUMBS_DIR_NAME = '.thumbs'
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'}
 LOCATION_CACHE_PATH = os.path.join(PHOTOS_DIR, '.location-cache.json')
+IMAGE_SORT_PREFERENCE_FILENAME = '.sort-preference.json'
+IMAGE_SORT_MODES = {'newest', 'oldest', 'nameAsc', 'nameDesc'}
 NOMINATIM_URL = os.environ.get('NOMINATIM_URL', 'https://nominatim.openstreetmap.org/reverse')
 _location_cache = None
 _location_cache_lock = threading.Lock()
 _geocoding_lock = threading.Lock()
 _last_geocoding_request = 0.0
+
+
+def read_image_sort_mode():
+    preference_path = os.path.join(PHOTOS_DIR, IMAGE_SORT_PREFERENCE_FILENAME)
+    try:
+        with open(preference_path, 'r', encoding='utf-8') as preference_file:
+            preference = json.load(preference_file)
+    except FileNotFoundError:
+        return 'newest'
+
+    if (
+        not isinstance(preference, dict)
+        or not isinstance(preference.get('sort'), str)
+        or preference['sort'] not in IMAGE_SORT_MODES
+    ):
+        raise ValueError("Некорректная настройка сортировки")
+    return preference['sort']
+
+
+def write_image_sort_mode(sort_mode):
+    if not isinstance(sort_mode, str) or sort_mode not in IMAGE_SORT_MODES:
+        raise ValueError("Недопустимый режим сортировки")
+
+    fd, temporary_path = tempfile.mkstemp(
+        prefix='.sort-preference-',
+        suffix='.tmp',
+        dir=PHOTOS_DIR
+    )
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as preference_file:
+            json.dump({'sort': sort_mode}, preference_file)
+            preference_file.flush()
+            os.fsync(preference_file.fileno())
+        os.replace(temporary_path, os.path.join(PHOTOS_DIR, IMAGE_SORT_PREFERENCE_FILENAME))
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 def sanitize_filename(filename):
@@ -368,6 +407,10 @@ class UploadHandler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True}, status=200)
                 return
 
+            if clean_path == '/sort-preference':
+                self.handle_get_sort_preference()
+                return
+
             if clean_path == '/photo-location':
                 self.handle_get_photo_location(parsed_url)
                 return
@@ -405,6 +448,10 @@ class UploadHandler(BaseHTTPRequestHandler):
                 self.handle_photo_location()
                 return
 
+            if clean_path == '/sort-preference':
+                self.handle_set_sort_preference()
+                return
+
             if clean_path == '/rebuild-thumbs':
                 self.handle_rebuild_thumbs()
                 return
@@ -412,6 +459,40 @@ class UploadHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "Not Found"}, status=404)
         except Exception as e:
             self.send_json({"error": f"Internal server error: {e}"}, status=500)
+
+    def handle_get_sort_preference(self):
+        try:
+            sort_mode = read_image_sort_mode()
+        except (OSError, ValueError, json.JSONDecodeError) as err:
+            print(f"Ошибка чтения настройки сортировки: {err}", flush=True)
+            self.send_json({"error": "Не удалось загрузить настройку сортировки"}, status=500)
+            return
+
+        self.send_json({"ok": True, "sort": sort_mode}, status=200)
+
+    def handle_set_sort_preference(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length <= 0 or content_length > 1024:
+                raise ValueError("Недопустимый размер запроса")
+            data = json.loads(self.rfile.read(content_length).decode('utf-8'))
+        except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as err:
+            self.send_json({"error": f"Неверный формат запроса: {err}"}, status=400)
+            return
+
+        sort_mode = data.get('sort') if isinstance(data, dict) else None
+        if not isinstance(sort_mode, str) or sort_mode not in IMAGE_SORT_MODES:
+            self.send_json({"error": "Недопустимый режим сортировки"}, status=400)
+            return
+
+        try:
+            write_image_sort_mode(sort_mode)
+        except OSError as err:
+            print(f"Ошибка сохранения настройки сортировки: {err}", flush=True)
+            self.send_json({"error": "Не удалось сохранить настройку сортировки"}, status=500)
+            return
+
+        self.send_json({"ok": True, "sort": sort_mode}, status=200)
 
     def handle_get_photo_location(self, parsed_url):
         query = urllib.parse.parse_qs(parsed_url.query)

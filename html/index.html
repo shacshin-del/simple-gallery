@@ -295,21 +295,7 @@
     let isRebuildingThumbs = false;
     let toastTimeout = null;
     const IMAGE_SORT_MODES = ['newest', 'oldest', 'nameAsc', 'nameDesc'];
-    const IMAGE_SORT_MODE_STORAGE_KEY = 'imageSortMode';
-
-    function getImageSortModeStorageKey(path) {
-      return `${IMAGE_SORT_MODE_STORAGE_KEY}:${encodeURIComponent(path || '/')}`;
-    }
-
-    function getStoredImageSortMode(path) {
-      const storedImageSortMode = localStorage.getItem(getImageSortModeStorageKey(path))
-        || localStorage.getItem(IMAGE_SORT_MODE_STORAGE_KEY)
-        || sessionStorage.getItem(IMAGE_SORT_MODE_STORAGE_KEY);
-      return IMAGE_SORT_MODES.includes(storedImageSortMode) ? storedImageSortMode : 'newest';
-    }
-
-    let imageSortMode = getStoredImageSortMode(getCurrentPath());
-    localStorage.setItem(getImageSortModeStorageKey(getCurrentPath()), imageSortMode);
+    let imageSortMode = 'newest';
     sortSelect.value = imageSortMode;
 
     function updateEditModeUI() {
@@ -607,6 +593,14 @@
       const url = `/photos/${encodedPath ? encodedPath + '/' : ''}`;
 
       try {
+        const sortResponse = await fetch('/sort-preference', { cache: 'no-store' });
+        const sortPreference = await parseJsonResponse(sortResponse);
+        if (!sortResponse.ok || !IMAGE_SORT_MODES.includes(sortPreference.sort)) {
+          throw new Error(sortPreference.error || 'Не удалось загрузить общую сортировку фотографий');
+        }
+        imageSortMode = sortPreference.sort;
+        sortSelect.value = imageSortMode;
+
         const response = await fetch(url, { cache: 'no-cache' });
         if (!response.ok) {
           if (response.status === 404 && currentPath) {
@@ -698,6 +692,7 @@
         }
       } catch (err) {
         console.error('Ошибка обновления списка:', err);
+        showToast(err.message || 'Не удалось обновить список фотографий', 'error');
       } finally {
         setTimeout(() => {
           refreshIcon.classList.remove('animate-spin');
@@ -1289,12 +1284,27 @@
 
     authBtn.addEventListener('click', toggleEditMode);
     rebuildThumbsBtn.addEventListener('click', handleRebuildThumbs);
-    sortSelect.addEventListener('change', () => {
+    sortSelect.addEventListener('change', async () => {
       if (!isEditMode) return;
-      imageSortMode = sortSelect.value;
-      localStorage.setItem(getImageSortModeStorageKey(getCurrentPath()), imageSortMode);
-      localStorage.setItem('imageSortMode', imageSortMode);
-      fetchImages();
+      const selectedSortMode = sortSelect.value;
+      try {
+        const response = await fetch('/sort-preference', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sort: selectedSortMode })
+        });
+        const data = await parseJsonResponse(response);
+        if (!response.ok || !data.ok || !IMAGE_SORT_MODES.includes(data.sort)) {
+          throw new Error(data.error || 'Не удалось сохранить общую сортировку фотографий');
+        }
+        imageSortMode = data.sort;
+        sortSelect.value = imageSortMode;
+        fetchImages();
+      } catch (err) {
+        console.error('Ошибка сохранения общей сортировки:', err);
+        sortSelect.value = imageSortMode;
+        showToast(err.message || 'Не удалось сохранить общую сортировку фотографий', 'error');
+      }
     });
     uploadBtn.addEventListener('click', () => {
       if (isEditMode && !isUploading) fileInput.click();
@@ -1434,8 +1444,6 @@
       galleryEl.innerHTML = '';
       currentImages.clear();
       currentDirs.clear();
-      imageSortMode = getStoredImageSortMode(getCurrentPath());
-      sortSelect.value = imageSortMode;
       fetchImages();
     });
 
