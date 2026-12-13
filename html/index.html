@@ -295,8 +295,9 @@
     let isRebuildingThumbs = false;
     let toastTimeout = null;
     const IMAGE_SORT_MODES = ['newest', 'oldest', 'nameAsc', 'nameDesc'];
-    let imageSortMode = sessionStorage.getItem('imageSortMode') || 'newest';
-    if (!IMAGE_SORT_MODES.includes(imageSortMode)) imageSortMode = 'newest';
+    const storedImageSortMode = localStorage.getItem('imageSortMode') || sessionStorage.getItem('imageSortMode');
+    let imageSortMode = IMAGE_SORT_MODES.includes(storedImageSortMode) ? storedImageSortMode : 'newest';
+    localStorage.setItem('imageSortMode', imageSortMode);
     sortSelect.value = imageSortMode;
 
     function updateEditModeUI() {
@@ -1279,7 +1280,7 @@
     sortSelect.addEventListener('change', () => {
       if (!isEditMode) return;
       imageSortMode = sortSelect.value;
-      sessionStorage.setItem('imageSortMode', imageSortMode);
+      localStorage.setItem('imageSortMode', imageSortMode);
       fetchImages();
     });
     uploadBtn.addEventListener('click', () => {
