@@ -295,9 +295,21 @@
     let isRebuildingThumbs = false;
     let toastTimeout = null;
     const IMAGE_SORT_MODES = ['newest', 'oldest', 'nameAsc', 'nameDesc'];
-    const storedImageSortMode = localStorage.getItem('imageSortMode') || sessionStorage.getItem('imageSortMode');
-    let imageSortMode = IMAGE_SORT_MODES.includes(storedImageSortMode) ? storedImageSortMode : 'newest';
-    localStorage.setItem('imageSortMode', imageSortMode);
+    const IMAGE_SORT_MODE_STORAGE_KEY = 'imageSortMode';
+
+    function getImageSortModeStorageKey(path) {
+      return `${IMAGE_SORT_MODE_STORAGE_KEY}:${encodeURIComponent(path || '/')}`;
+    }
+
+    function getStoredImageSortMode(path) {
+      const storedImageSortMode = localStorage.getItem(getImageSortModeStorageKey(path))
+        || localStorage.getItem(IMAGE_SORT_MODE_STORAGE_KEY)
+        || sessionStorage.getItem(IMAGE_SORT_MODE_STORAGE_KEY);
+      return IMAGE_SORT_MODES.includes(storedImageSortMode) ? storedImageSortMode : 'newest';
+    }
+
+    let imageSortMode = getStoredImageSortMode(getCurrentPath());
+    localStorage.setItem(getImageSortModeStorageKey(getCurrentPath()), imageSortMode);
     sortSelect.value = imageSortMode;
 
     function updateEditModeUI() {
@@ -1280,6 +1292,7 @@
     sortSelect.addEventListener('change', () => {
       if (!isEditMode) return;
       imageSortMode = sortSelect.value;
+      localStorage.setItem(getImageSortModeStorageKey(getCurrentPath()), imageSortMode);
       localStorage.setItem('imageSortMode', imageSortMode);
       fetchImages();
     });
@@ -1421,6 +1434,8 @@
       galleryEl.innerHTML = '';
       currentImages.clear();
       currentDirs.clear();
+      imageSortMode = getStoredImageSortMode(getCurrentPath());
+      sortSelect.value = imageSortMode;
       fetchImages();
     });
 
